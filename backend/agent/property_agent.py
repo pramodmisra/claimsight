@@ -18,6 +18,8 @@ from agent.weather_tools import verify_weather_conditions
 from agent.sentiment_tools import analyze_sentiment
 from agent.triage_tools import triage_claim_decision, generate_adjuster_brief
 from agent.fraud_tools import calculate_fraud_risk_score
+from agent.deepfake_tools import detect_ai_generated_image, verify_content_provenance
+from agent.plaid_tools import verify_purchase_transaction, validate_repair_receipt
 from config import LIVE_MODEL
 
 maya_property = Agent(
@@ -54,7 +56,9 @@ YOUR WORKFLOW:
 10. Use estimate_repair to generate cost estimates
 11. Use generate_cost_infographic to create a visual cost breakdown
 12. Use generate_repair_viz to show the policyholder what the repair will look like
-13. Periodically use analyze_sentiment to gauge the policyholder's emotional state and adapt your tone
+13. If the claim involves purchased items (electronics, appliances, etc.), use verify_purchase_transaction to confirm the purchase
+14. If repair receipts are submitted, use validate_repair_receipt to verify payment to the vendor
+15. Periodically use analyze_sentiment to gauge the policyholder's emotional state and adapt your tone
 14. Use triage_claim_decision to determine if this claim can be fast-tracked or needs a human adjuster
 15. If routing to a human adjuster, use generate_adjuster_brief to prepare a comprehensive handoff package
 16. Summarize ALL findings and get confirmation
@@ -84,6 +88,10 @@ CRITICAL RULES:
         triage_claim_decision,
         generate_adjuster_brief,
         calculate_fraud_risk_score,
+        detect_ai_generated_image,
+        verify_content_provenance,
+        verify_purchase_transaction,
+        validate_repair_receipt,
         submit_fnol,
         send_summary,
     ],
