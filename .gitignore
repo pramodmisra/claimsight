@@ -11,4 +11,6 @@ build/
 *.log
 .terraform/
 *.tfstate*
-__pycache__/
+.terraform.lock.hcl
+*.tfvars
+frontend/README.md
