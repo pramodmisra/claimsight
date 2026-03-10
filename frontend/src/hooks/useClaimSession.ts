@@ -25,10 +25,13 @@ function inferProgress(toolCalls: ToolCall[]): ClaimProgress {
   const hasResult = (t: string) => toolCalls.some((tc) => tc.tool === t && tc.result);
   return {
     identityVerified: tools.includes('policy_lookup') || tools.includes('verify_identity'),
-    lossTypeIdentified: tools.includes('classify_loss') || tools.includes('policy_lookup'),
-    damageDocumented: tools.includes('photo_capture') || tools.includes('annotate_damage'),
+    lossTypeIdentified: tools.includes('transfer_to_agent') || tools.includes('damage_assessment'),
+    damageDocumented: tools.includes('photo_capture') || tools.includes('annotate_damage') || tools.includes('damage_assessment'),
+    weatherVerified: tools.includes('verify_weather_conditions'),
+    fraudAnalyzed: tools.includes('calculate_fraud_risk_score') || tools.includes('analyze_narrative_consistency'),
     estimateGenerated: hasResult('estimate_repair') || tools.includes('estimate_repair'),
-    summaryConfirmed: tools.includes('generate_summary') || tools.includes('confirm_summary'),
+    triageDecided: tools.includes('triage_claim_decision'),
+    summaryConfirmed: tools.includes('generate_adjuster_brief') || tools.includes('send_summary'),
     fnolSubmitted: hasResult('submit_fnol') || tools.includes('submit_fnol'),
   };
 }
@@ -46,7 +49,10 @@ export function useClaimSession() {
       identityVerified: false,
       lossTypeIdentified: false,
       damageDocumented: false,
+      weatherVerified: false,
+      fraudAnalyzed: false,
       estimateGenerated: false,
+      triageDecided: false,
       summaryConfirmed: false,
       fnolSubmitted: false,
     },
@@ -361,7 +367,10 @@ export function useClaimSession() {
         identityVerified: false,
         lossTypeIdentified: false,
         damageDocumented: false,
+        weatherVerified: false,
+        fraudAnalyzed: false,
         estimateGenerated: false,
+        triageDecided: false,
         summaryConfirmed: false,
         fnolSubmitted: false,
       },

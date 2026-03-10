@@ -1,8 +1,14 @@
-"""ClaimSight — FastAPI backend with ADK Live Streaming."""
+"""ClaimSight — FastAPI backend with ADK agents.
+
+Supports two modes:
+1. Text mode: WebSocket JSON text messages → runner.run_async() → text responses
+2. Live mode: Audio/video binary streams → runner.run_live() → audio responses
+"""
 
 import asyncio
 import base64
 import json
+import traceback
 import uuid
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -16,7 +22,7 @@ from google.genai import types
 
 from agent import root_agent
 from agent.tools import CLAIMS_STORE
-from models.schemas import HealthResponse, SessionResponse
+from models.schemas import HealthResponse
 from config import TRIAGE_VOICE
 
 app = FastAPI(
@@ -32,7 +38,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ADK session service (in-memory for dev, Firestore for prod)
+# ADK session service
 session_service = InMemorySessionService()
 
 # ADK Runner
@@ -50,7 +56,6 @@ async def health():
 
 @app.get("/api/claims/{claim_id}")
 async def get_claim(claim_id: str):
-    """Retrieve claim details."""
     claim = CLAIMS_STORE.get(claim_id)
     if not claim:
         return {"error": "Claim not found"}
@@ -59,22 +64,106 @@ async def get_claim(claim_id: str):
 
 @app.get("/api/claims")
 async def list_claims():
-    """List all claims."""
     return list(CLAIMS_STORE.values())
+
+
+async def process_text_turn(ws: WebSocket, user_id: str, session_id: str, text: str, current_agent: str):
+    """Process a single text turn through the ADK agent and send results back."""
+    content = types.Content(
+        role="user",
+        parts=[types.Part(text=text)],
+    )
+
+    # Echo user message
+    await ws.send_json({
+        "type": "transcript",
+        "role": "user",
+        "text": text,
+    })
+
+    agent_texts = []
+
+    try:
+        async for event in runner.run_async(
+            user_id=user_id,
+            session_id=session_id,
+            new_message=content,
+        ):
+            if not event.content or not event.content.parts:
+                continue
+
+            for part in event.content.parts:
+                # Agent text response
+                if hasattr(part, 'text') and part.text:
+                    agent_texts.append(part.text)
+
+                # Function call
+                if hasattr(part, 'function_call') and part.function_call:
+                    fc = part.function_call
+                    tool_name = fc.name if hasattr(fc, 'name') else str(fc)
+                    tool_args = dict(fc.args) if hasattr(fc, 'args') and fc.args else {}
+
+                    if tool_name == "transfer_to_agent":
+                        new_agent = tool_args.get("agent_name", "")
+                        await ws.send_json({
+                            "type": "agent_transfer",
+                            "from": current_agent,
+                            "to": new_agent,
+                        })
+                        current_agent = new_agent
+                    else:
+                        await ws.send_json({
+                            "type": "tool_call",
+                            "tool": tool_name,
+                            "args": tool_args,
+                        })
+
+                # Function response
+                if hasattr(part, 'function_response') and part.function_response:
+                    fr = part.function_response
+                    result_data = {}
+                    if hasattr(fr, 'response') and fr.response:
+                        try:
+                            result_data = dict(fr.response)
+                        except (TypeError, ValueError):
+                            result_data = {"raw": str(fr.response)}
+
+                    await ws.send_json({
+                        "type": "tool_result",
+                        "tool": fr.name if hasattr(fr, 'name') else "",
+                        "result": result_data,
+                    })
+
+    except Exception as e:
+        print(f"Error processing turn: {e}")
+        traceback.print_exc()
+        agent_texts.append(f"I encountered an error processing that. Could you try again?")
+
+    # Send the combined agent response
+    full_response = " ".join(agent_texts).strip()
+    if full_response:
+        await ws.send_json({
+            "type": "transcript",
+            "role": "agent",
+            "text": full_response,
+        })
+
+    await ws.send_json({"type": "turn_complete"})
+    return current_agent
 
 
 @app.websocket("/ws/claim-session")
 async def claim_session(websocket: WebSocket):
-    """Bidirectional WebSocket for real-time voice+video claim session.
+    """WebSocket for claim sessions. Supports text and audio modes.
 
     Client sends:
-        - Binary frames: raw audio PCM 16kHz 16-bit mono, or JPEG video frames
-        - JSON messages: {"type": "audio", "data": "<base64>"} or {"type": "video", "data": "<base64>"}
-        - JSON control: {"type": "text", "text": "..."} for text input
-        - JSON control: {"type": "end"} to close session
+        - JSON: {"type": "text", "text": "..."} for text messages
+        - JSON: {"type": "video", "data": "<base64 jpeg>"} for video frames
+        - JSON: {"type": "end"} to close
+        - Binary: raw audio PCM 16kHz (for future live mode)
 
     Server sends:
-        - Binary frames: audio PCM 24kHz response
+        - JSON: {"type": "session_start", "session_id": "...", "agent": "..."}
         - JSON: {"type": "transcript", "role": "user"|"agent", "text": "..."}
         - JSON: {"type": "tool_call", "tool": "...", "args": {...}}
         - JSON: {"type": "tool_result", "tool": "...", "result": {...}}
@@ -84,7 +173,6 @@ async def claim_session(websocket: WebSocket):
     await websocket.accept()
 
     user_id = f"user_{uuid.uuid4().hex[:8]}"
-    session_id = f"session_{uuid.uuid4().hex[:8]}"
 
     # Create ADK session
     session = await session_service.create_session(
@@ -92,8 +180,83 @@ async def claim_session(websocket: WebSocket):
         user_id=user_id,
     )
     session_id = session.id
+    current_agent = "claimsight_triage"
 
-    # Configure for bidi streaming with audio + video
+    # Send session info
+    await websocket.send_json({
+        "type": "session_start",
+        "session_id": session_id,
+        "user_id": user_id,
+        "agent": current_agent,
+    })
+
+    # Send initial greeting
+    current_agent = await process_text_turn(
+        websocket, user_id, session_id,
+        "Hello, I need to file an insurance claim.",
+        current_agent,
+    )
+
+    try:
+        while True:
+            message = await websocket.receive()
+
+            if message.get("type") == "websocket.disconnect":
+                break
+
+            # Skip binary audio for now (live mode TODO)
+            if "bytes" in message and message["bytes"]:
+                continue
+
+            # Handle JSON messages
+            if "text" in message and message["text"]:
+                try:
+                    data = json.loads(message["text"])
+                except json.JSONDecodeError:
+                    continue
+
+                msg_type = data.get("type", "")
+
+                if msg_type == "text":
+                    user_text = data.get("text", "").strip()
+                    if user_text:
+                        current_agent = await process_text_turn(
+                            websocket, user_id, session_id,
+                            user_text, current_agent,
+                        )
+
+                elif msg_type == "end":
+                    break
+
+                # Video frames stored for future use
+                elif msg_type == "video":
+                    pass  # TODO: store latest frame for agent vision tools
+
+    except WebSocketDisconnect:
+        pass
+    except Exception as e:
+        print(f"WebSocket error: {e}")
+        traceback.print_exc()
+    finally:
+        try:
+            await websocket.close()
+        except Exception:
+            pass
+
+
+@app.websocket("/ws/claim-session-live")
+async def claim_session_live(websocket: WebSocket):
+    """Bidirectional audio/video streaming via Gemini Live API.
+    Reserved for when live streaming model is configured."""
+    await websocket.accept()
+
+    user_id = f"user_{uuid.uuid4().hex[:8]}"
+    session = await session_service.create_session(
+        app_name="claimsight",
+        user_id=user_id,
+    )
+    session_id = session.id
+
     run_config = RunConfig(
         streaming_mode=StreamingMode.BIDI,
         response_modalities=["AUDIO"],
@@ -111,7 +274,6 @@ async def claim_session(websocket: WebSocket):
     live_queue = LiveRequestQueue()
     current_agent = "claimsight_triage"
 
-    # Send session info to client
     await websocket.send_json({
         "type": "session_start",
         "session_id": session_id,
@@ -120,65 +282,34 @@ async def claim_session(websocket: WebSocket):
     })
 
     async def receive_from_client():
-        """Receive audio/video/text from WebSocket and feed to ADK."""
         try:
             while True:
                 message = await websocket.receive()
-
                 if message.get("type") == "websocket.disconnect":
                     break
-
-                # Binary data = raw audio PCM
                 if "bytes" in message and message["bytes"]:
-                    audio_blob = types.Blob(
+                    live_queue.send_realtime(types.Blob(
                         mime_type="audio/pcm;rate=16000",
                         data=message["bytes"],
-                    )
-                    live_queue.send_realtime(audio_blob)
-
-                # JSON messages
+                    ))
                 elif "text" in message and message["text"]:
-                    try:
-                        data = json.loads(message["text"])
-                    except json.JSONDecodeError:
-                        continue
-
-                    msg_type = data.get("type", "")
-
-                    if msg_type == "audio":
-                        audio_bytes = base64.b64decode(data["data"])
-                        audio_blob = types.Blob(
-                            mime_type="audio/pcm;rate=16000",
-                            data=audio_bytes,
-                        )
-                        live_queue.send_realtime(audio_blob)
-
-                    elif msg_type == "video":
-                        jpeg_bytes = base64.b64decode(data["data"])
-                        video_blob = types.Blob(
+                    data = json.loads(message["text"])
+                    if data.get("type") == "video":
+                        live_queue.send_realtime(types.Blob(
                             mime_type="image/jpeg",
-                            data=jpeg_bytes,
-                        )
-                        live_queue.send_realtime(video_blob)
-
-                    elif msg_type == "text":
-                        content = types.Content(
+                            data=base64.b64decode(data["data"]),
+                        ))
+                    elif data.get("type") == "text":
+                        live_queue.send_content(types.Content(
                             parts=[types.Part(text=data.get("text", ""))]
-                        )
-                        live_queue.send_content(content)
-
-                    elif msg_type == "end":
+                        ))
+                    elif data.get("type") == "end":
                         live_queue.close()
                         break
-
         except WebSocketDisconnect:
-            live_queue.close()
-        except Exception as e:
-            print(f"Client receive error: {e}")
             live_queue.close()
 
     async def send_to_client():
-        """Receive events from ADK runner and send to WebSocket client."""
         nonlocal current_agent
         try:
             async for event in runner.run_live(
@@ -187,79 +318,33 @@ async def claim_session(websocket: WebSocket):
                 live_request_queue=live_queue,
                 run_config=run_config,
             ):
-                # Audio output
                 if event.content and event.content.parts:
                     for part in event.content.parts:
                         if part.inline_data and part.inline_data.mime_type and \
                            part.inline_data.mime_type.startswith("audio/pcm"):
                             await websocket.send_bytes(part.inline_data.data)
-
-                # Input transcription (what user said)
-                if hasattr(event, 'input_transcription') and event.input_transcription:
-                    if event.input_transcription.text:
-                        await websocket.send_json({
-                            "type": "transcript",
-                            "role": "user",
-                            "text": event.input_transcription.text,
-                        })
-
-                # Output transcription (what agent said)
-                if hasattr(event, 'output_transcription') and event.output_transcription:
-                    if event.output_transcription.text:
-                        await websocket.send_json({
-                            "type": "transcript",
-                            "role": "agent",
-                            "text": event.output_transcription.text,
-                        })
-
-                # Tool calls
-                if hasattr(event, 'actions') and event.actions:
-                    if hasattr(event.actions, 'tool_code_execution'):
-                        pass  # Ignore code execution events
-                    # Check for function calls
-                    if event.content and event.content.parts:
-                        for part in event.content.parts:
-                            if hasattr(part, 'function_call') and part.function_call:
-                                fc = part.function_call
-                                tool_name = fc.name if hasattr(fc, 'name') else str(fc)
-
-                                # Detect agent transfer
-                                if tool_name == "transfer_to_agent":
-                                    new_agent = fc.args.get("agent_name", "") if hasattr(fc, 'args') else ""
-                                    await websocket.send_json({
-                                        "type": "agent_transfer",
-                                        "from": current_agent,
-                                        "to": new_agent,
-                                    })
-                                    current_agent = new_agent
-                                else:
-                                    await websocket.send_json({
-                                        "type": "tool_call",
-                                        "tool": tool_name,
-                                        "args": dict(fc.args) if hasattr(fc, 'args') else {},
-                                    })
-
-                            if hasattr(part, 'function_response') and part.function_response:
-                                fr = part.function_response
-                                await websocket.send_json({
-                                    "type": "tool_result",
-                                    "tool": fr.name if hasattr(fr, 'name') else "",
-                                    "result": dict(fr.response) if hasattr(fr, 'response') else {},
-                                })
-
-                # Turn complete
+                        if hasattr(part, 'function_call') and part.function_call:
+                            fc = part.function_call
+                            name = fc.name if hasattr(fc, 'name') else str(fc)
+                            if name == "transfer_to_agent":
+                                new_agent = fc.args.get("agent_name", "") if hasattr(fc, 'args') else ""
+                                await websocket.send_json({"type": "agent_transfer", "from": current_agent, "to": new_agent})
+                                current_agent = new_agent
+                            else:
+                                await websocket.send_json({"type": "tool_call", "tool": name, "args": dict(fc.args) if hasattr(fc, 'args') else {}})
+                if hasattr(event, 'input_transcription') and event.input_transcription and event.input_transcription.text:
+                    await websocket.send_json({"type": "transcript", "role": "user", "text": event.input_transcription.text})
+                if hasattr(event, 'output_transcription') and event.output_transcription and event.output_transcription.text:
+                    await websocket.send_json({"type": "transcript", "role": "agent", "text": event.output_transcription.text})
                 if hasattr(event, 'turn_complete') and event.turn_complete:
                     await websocket.send_json({"type": "turn_complete"})
-
         except WebSocketDisconnect:
             pass
         except Exception as e:
-            print(f"Send to client error: {e}")
+            print(f"Live send error: {e}")
 
-    # Run both tasks concurrently
     receive_task = asyncio.create_task(receive_from_client())
     send_task = asyncio.create_task(send_to_client())
-
     try:
         await asyncio.gather(receive_task, send_task)
     except Exception:

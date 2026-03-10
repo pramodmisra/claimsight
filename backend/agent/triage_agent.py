@@ -5,6 +5,8 @@ from agent.tools import policy_lookup
 from agent.property_agent import maya_property
 from agent.auto_agent import alex_auto
 from agent.liability_agent import jordan_liability
+from agent.fraud_agent import fraud_sentinel
+from agent.weather_agent import weather_verifier
 from config import LIVE_MODEL
 
 triage_agent = Agent(
@@ -33,5 +35,5 @@ CRITICAL RULES:
 - If you can't find their policy, guide them through manual entry (name, address, policy type)
 - Keep it efficient — your job is triage, not deep investigation""",
     tools=[policy_lookup],
-    sub_agents=[maya_property, alex_auto, jordan_liability],
+    sub_agents=[maya_property, alex_auto, jordan_liability, fraud_sentinel, weather_verifier],
 )

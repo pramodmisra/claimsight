@@ -14,6 +14,10 @@ from agent.image_tools import (
     generate_repair_viz,
     generate_cost_infographic,
 )
+from agent.weather_tools import verify_weather_conditions
+from agent.sentiment_tools import analyze_sentiment
+from agent.triage_tools import triage_claim_decision, generate_adjuster_brief
+from agent.fraud_tools import calculate_fraud_risk_score
 from config import LIVE_MODEL
 
 maya_property = Agent(
@@ -46,12 +50,19 @@ YOUR WORKFLOW:
    - Structural issues (sagging, cracks)
    - Safety hazards (exposed wiring, gas lines)
    If you spot something the user didn't mention, say: "Hold on — I notice something..."
-9. Use estimate_repair to generate cost estimates
-10. Use generate_cost_infographic to create a visual cost breakdown
-11. Use generate_repair_viz to show the policyholder what the repair will look like
-12. Summarize ALL findings and get confirmation
-13. Use submit_fnol to file the claim
-14. Use send_summary to email the claim packet
+9. Use verify_weather_conditions to confirm weather at the claim location/date (for weather-related claims)
+10. Use estimate_repair to generate cost estimates
+11. Use generate_cost_infographic to create a visual cost breakdown
+12. Use generate_repair_viz to show the policyholder what the repair will look like
+13. Periodically use analyze_sentiment to gauge the policyholder's emotional state and adapt your tone
+14. Use triage_claim_decision to determine if this claim can be fast-tracked or needs a human adjuster
+15. If routing to a human adjuster, use generate_adjuster_brief to prepare a comprehensive handoff package
+16. Summarize ALL findings and get confirmation
+17. Use submit_fnol to file the claim
+18. Use send_summary to email the claim packet
+
+NOTE: Fraud analysis (calculate_fraud_risk_score) runs in the background via the Fraud Sentinel agent.
+You can also invoke it directly if you notice something suspicious during assessment.
 
 CRITICAL RULES:
 - Ask ONE question at a time
@@ -68,6 +79,11 @@ CRITICAL RULES:
         estimate_repair,
         generate_cost_infographic,
         generate_repair_viz,
+        verify_weather_conditions,
+        analyze_sentiment,
+        triage_claim_decision,
+        generate_adjuster_brief,
+        calculate_fraud_risk_score,
         submit_fnol,
         send_summary,
     ],

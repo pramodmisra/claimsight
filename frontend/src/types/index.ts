@@ -38,7 +38,10 @@ export interface ClaimProgress {
   identityVerified: boolean;
   lossTypeIdentified: boolean;
   damageDocumented: boolean;
+  weatherVerified: boolean;
+  fraudAnalyzed: boolean;
   estimateGenerated: boolean;
+  triageDecided: boolean;
   summaryConfirmed: boolean;
   fnolSubmitted: boolean;
 }

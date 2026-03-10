@@ -13,20 +13,59 @@ const PROGRESS_STEPS: { key: keyof ClaimProgress; label: string }[] = [
   { key: 'identityVerified', label: 'Identity verified' },
   { key: 'lossTypeIdentified', label: 'Loss type identified' },
   { key: 'damageDocumented', label: 'Damage documented' },
+  { key: 'weatherVerified', label: 'Weather verified' },
+  { key: 'fraudAnalyzed', label: 'Fraud analysis complete' },
   { key: 'estimateGenerated', label: 'Estimate generated' },
+  { key: 'triageDecided', label: 'Triage decision made' },
   { key: 'summaryConfirmed', label: 'Summary confirmed' },
   { key: 'fnolSubmitted', label: 'FNOL submitted' },
 ];
+
+const AGENT_DISPLAY: Record<string, { label: string; color: string }> = {
+  claimsight_triage: { label: 'Triage', color: 'bg-blue-500' },
+  maya_property: { label: 'Maya (Property)', color: 'bg-emerald-500' },
+  alex_auto: { label: 'Alex (Auto)', color: 'bg-amber-500' },
+  jordan_liability: { label: 'Jordan (Liability)', color: 'bg-purple-500' },
+  fraud_sentinel: { label: 'Fraud Sentinel', color: 'bg-red-500' },
+  weather_verifier: { label: 'Weather Verifier', color: 'bg-cyan-500' },
+};
+
+const TOOL_ICONS: Record<string, string> = {
+  policy_lookup: '🔍',
+  photo_capture: '📸',
+  annotate_damage: '🎨',
+  damage_assessment: '📋',
+  estimate_repair: '💰',
+  generate_cost_infographic: '📊',
+  generate_repair_viz: '🖼️',
+  verify_weather_conditions: '🌦️',
+  analyze_sentiment: '💬',
+  analyze_narrative_consistency: '🔎',
+  check_photo_metadata: '🔒',
+  detect_claim_patterns: '📈',
+  calculate_fraud_risk_score: '🛡️',
+  triage_claim_decision: '⚡',
+  generate_adjuster_brief: '📝',
+  submit_fnol: '✅',
+  send_summary: '📧',
+  transfer_to_agent: '🔄',
+};
 
 const AVAILABLE_TOOLS = [
   'policy_lookup',
   'photo_capture',
   'annotate_damage',
+  'damage_assessment',
   'estimate_repair',
-  'generate_summary',
+  'generate_cost_infographic',
+  'generate_repair_viz',
+  'verify_weather_conditions',
+  'analyze_sentiment',
+  'calculate_fraud_risk_score',
+  'triage_claim_decision',
+  'generate_adjuster_brief',
   'submit_fnol',
-  'verify_identity',
-  'classify_loss',
+  'send_summary',
 ];
 
 function formatDuration(ms: number): string {
@@ -102,11 +141,11 @@ export default function AgentBrain({
             />
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
-              <span className="text-primary font-bold text-sm">{currentAgent[0]}</span>
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white ${AGENT_DISPLAY[currentAgent]?.color || 'bg-primary'}`}>
+              <span className="font-bold text-sm">{(AGENT_DISPLAY[currentAgent]?.label || currentAgent)[0]}</span>
             </div>
             <div>
-              <p className="font-semibold text-text text-sm">{currentAgent}</p>
+              <p className="font-semibold text-text text-sm">{AGENT_DISPLAY[currentAgent]?.label || currentAgent}</p>
               <p className="text-xs text-text-muted">Session: {elapsed}</p>
             </div>
           </div>
@@ -130,7 +169,7 @@ export default function AgentBrain({
                     [{formatTime(tc.timestamp)}]
                   </span>
                   <span className="font-mono text-primary-dark font-medium break-all">
-                    {tc.tool}
+                    {TOOL_ICONS[tc.tool] || '⚙️'} {tc.tool}
                     {formatToolArgs(tc.args)}
                   </span>
                   {tc.result && (
