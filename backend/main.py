@@ -48,6 +48,9 @@ runner = Runner(
     session_service=session_service,
 )
 
+# Per-session video frame buffer (session_id -> base64 JPEG)
+SESSION_FRAMES: dict[str, str] = {}
+
 
 @app.get("/health", response_model=HealthResponse)
 async def health():
@@ -67,6 +70,17 @@ async def list_claims():
     return list(CLAIMS_STORE.values())
 
 
+def _extract_images_from_result(result_data: dict) -> list[dict]:
+    """Extract any base64 images from a tool result for the frontend gallery."""
+    images = []
+    # Check various image keys used by different tools
+    for key in ("annotated_image_base64", "repair_image_base64", "infographic_base64", "image"):
+        val = result_data.get(key)
+        if val and isinstance(val, str) and len(val) > 100:
+            images.append({"key": key, "data": val})
+    return images
+
+
 async def process_text_turn(ws: WebSocket, user_id: str, session_id: str, text: str, current_agent: str):
     """Process a single text turn through the ADK agent and send results back."""
     content = types.Content(
@@ -80,6 +94,9 @@ async def process_text_turn(ws: WebSocket, user_id: str, session_id: str, text: 
         "role": "user",
         "text": text,
     })
+
+    # Send thinking indicator
+    await ws.send_text(json.dumps({"type": "thinking", "status": True}))
 
     agent_texts = []
 
@@ -118,7 +135,7 @@ async def process_text_turn(ws: WebSocket, user_id: str, session_id: str, text: 
                             "args": tool_args,
                         })
 
-                # Function response
+                # Function response (tool results)
                 if hasattr(part, 'function_response') and part.function_response:
                     fr = part.function_response
                     result_data = {}
@@ -128,16 +145,31 @@ async def process_text_turn(ws: WebSocket, user_id: str, session_id: str, text: 
                         except (TypeError, ValueError):
                             result_data = {"raw": str(fr.response)}
 
+                    tool_name_result = fr.name if hasattr(fr, 'name') else ""
+
+                    # Extract images for the gallery
+                    images = _extract_images_from_result(result_data)
+                    for img in images:
+                        await ws.send_json({
+                            "type": "image",
+                            "tool": tool_name_result,
+                            "key": img["key"],
+                            "data": img["data"],
+                        })
+
                     await ws.send_json({
                         "type": "tool_result",
-                        "tool": fr.name if hasattr(fr, 'name') else "",
+                        "tool": tool_name_result,
                         "result": result_data,
                     })
 
     except Exception as e:
         print(f"Error processing turn: {e}")
         traceback.print_exc()
-        agent_texts.append(f"I encountered an error processing that. Could you try again?")
+        agent_texts.append("I encountered an error processing that. Could you try again?")
+
+    # Stop thinking indicator
+    await ws.send_text(json.dumps({"type": "thinking", "status": False}))
 
     # Send the combined agent response
     full_response = " ".join(agent_texts).strip()
@@ -154,20 +186,21 @@ async def process_text_turn(ws: WebSocket, user_id: str, session_id: str, text: 
 
 @app.websocket("/ws/claim-session")
 async def claim_session(websocket: WebSocket):
-    """WebSocket for claim sessions. Supports text and audio modes.
+    """WebSocket for claim sessions — text mode with video frame capture.
 
     Client sends:
         - JSON: {"type": "text", "text": "..."} for text messages
         - JSON: {"type": "video", "data": "<base64 jpeg>"} for video frames
         - JSON: {"type": "end"} to close
-        - Binary: raw audio PCM 16kHz (for future live mode)
 
     Server sends:
         - JSON: {"type": "session_start", "session_id": "...", "agent": "..."}
         - JSON: {"type": "transcript", "role": "user"|"agent", "text": "..."}
         - JSON: {"type": "tool_call", "tool": "...", "args": {...}}
         - JSON: {"type": "tool_result", "tool": "...", "result": {...}}
+        - JSON: {"type": "image", "tool": "...", "key": "...", "data": "<base64>"}
         - JSON: {"type": "agent_transfer", "from": "...", "to": "..."}
+        - JSON: {"type": "thinking", "status": true|false}
         - JSON: {"type": "turn_complete"}
     """
     await websocket.accept()
@@ -181,6 +214,9 @@ async def claim_session(websocket: WebSocket):
     )
     session_id = session.id
     current_agent = "claimsight_triage"
+
+    # Initialize frame buffer for this session
+    SESSION_FRAMES[session_id] = ""
 
     # Send session info
     await websocket.send_json({
@@ -204,7 +240,7 @@ async def claim_session(websocket: WebSocket):
             if message.get("type") == "websocket.disconnect":
                 break
 
-            # Skip binary audio for now (live mode TODO)
+            # Skip binary audio for now (live mode)
             if "bytes" in message and message["bytes"]:
                 continue
 
@@ -228,9 +264,11 @@ async def claim_session(websocket: WebSocket):
                 elif msg_type == "end":
                     break
 
-                # Video frames stored for future use
+                # Store latest video frame for tools to use
                 elif msg_type == "video":
-                    pass  # TODO: store latest frame for agent vision tools
+                    frame_data = data.get("data", "")
+                    if frame_data:
+                        SESSION_FRAMES[session_id] = frame_data
 
     except WebSocketDisconnect:
         pass
@@ -238,6 +276,8 @@ async def claim_session(websocket: WebSocket):
         print(f"WebSocket error: {e}")
         traceback.print_exc()
     finally:
+        # Cleanup frame buffer
+        SESSION_FRAMES.pop(session_id, None)
         try:
             await websocket.close()
         except Exception:

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 interface ControlsProps {
   connected: boolean;
   recording: boolean;
+  thinking?: boolean;
   micMuted: boolean;
   cameraOn: boolean;
   onStartSession: () => void;
@@ -15,6 +16,7 @@ interface ControlsProps {
 export default function Controls({
   connected,
   recording,
+  thinking,
   micMuted,
   cameraOn,
   onStartSession,
@@ -165,13 +167,13 @@ export default function Controls({
             type="text"
             value={textInput}
             onChange={(e) => setTextInput(e.target.value)}
-            placeholder={connected ? 'Type a message...' : 'Start a session to chat'}
-            disabled={!connected}
+            placeholder={connected ? (thinking ? 'Agent is thinking...' : 'Type a message...') : 'Start a session to chat'}
+            disabled={!connected || !!thinking}
             className="flex-1 px-4 py-2 border border-border rounded-xl text-sm bg-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
           />
           <button
             type="submit"
-            disabled={!connected || !textInput.trim()}
+            disabled={!connected || !textInput.trim() || !!thinking}
             className="p-2.5 bg-primary text-white rounded-xl hover:bg-primary-dark transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

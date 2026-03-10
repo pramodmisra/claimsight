@@ -4,15 +4,16 @@ import type { TranscriptMessage } from '../types';
 interface TranscriptPanelProps {
   transcripts: TranscriptMessage[];
   currentAgent: string;
+  thinking?: boolean;
 }
 
-export default function TranscriptPanel({ transcripts, currentAgent }: TranscriptPanelProps) {
+export default function TranscriptPanel({ transcripts, currentAgent, thinking }: TranscriptPanelProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const prevAgentRef = useRef<string | null>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [transcripts]);
+  }, [transcripts, thinking]);
 
   return (
     <div className="flex flex-col h-full">
@@ -30,7 +31,7 @@ export default function TranscriptPanel({ transcripts, currentAgent }: Transcrip
       </div>
 
       <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-3">
-        {transcripts.length === 0 && (
+        {transcripts.length === 0 && !thinking && (
           <div className="flex items-center justify-center h-full text-text-muted text-sm">
             <div className="text-center">
               <svg
@@ -52,7 +53,6 @@ export default function TranscriptPanel({ transcripts, currentAgent }: Transcrip
         )}
 
         {transcripts.map((msg) => {
-          // Check if agent changed
           const showAgentLabel =
             msg.role === 'agent' && msg.agent && msg.agent !== prevAgentRef.current;
           if (msg.role === 'agent' && msg.agent) {
@@ -63,7 +63,6 @@ export default function TranscriptPanel({ transcripts, currentAgent }: Transcrip
 
           return (
             <div key={msg.id}>
-              {/* Agent transfer notification */}
               {isTransfer && (
                 <div className="flex justify-center my-2 fade-in-up">
                   <div className="bg-primary/10 text-primary text-xs font-medium px-3 py-1.5 rounded-full flex items-center gap-1.5">
@@ -80,14 +79,12 @@ export default function TranscriptPanel({ transcripts, currentAgent }: Transcrip
                 </div>
               )}
 
-              {/* Agent name label */}
               {!isTransfer && showAgentLabel && (
                 <div className="text-xs text-primary font-medium mb-1 ml-1 fade-in-up">
                   {msg.agent} Agent
                 </div>
               )}
 
-              {/* Message bubble */}
               {!isTransfer && (
                 <div
                   className={`flex fade-in-up ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
@@ -106,6 +103,21 @@ export default function TranscriptPanel({ transcripts, currentAgent }: Transcrip
             </div>
           );
         })}
+
+        {/* Thinking indicator */}
+        {thinking && (
+          <div className="flex justify-start fade-in-up">
+            <div className="bg-white text-text border border-border rounded-2xl rounded-bl-md shadow-sm px-4 py-3 flex items-center gap-2">
+              <div className="flex gap-1">
+                <span className="w-2 h-2 bg-primary/60 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                <span className="w-2 h-2 bg-primary/60 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                <span className="w-2 h-2 bg-primary/60 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+              </div>
+              <span className="text-xs text-text-muted ml-1">Thinking...</span>
+            </div>
+          </div>
+        )}
+
         <div ref={bottomRef} />
       </div>
     </div>

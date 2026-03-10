@@ -99,6 +99,7 @@ function App() {
             <TranscriptPanel
               transcripts={state.transcripts}
               currentAgent={state.currentAgent}
+              thinking={state.thinking}
             />
           </div>
         </div>
@@ -127,6 +128,7 @@ function App() {
       <Controls
         connected={state.connected}
         recording={state.recording}
+        thinking={state.thinking}
         micMuted={micMuted}
         cameraOn={cameraOn}
         onStartSession={startSession}

@@ -20,6 +20,20 @@ function nextId(prefix: string) {
   return `${prefix}_${Date.now()}_${++idCounter}`;
 }
 
+const IMAGE_TYPE_MAP: Record<string, CapturedImage['type']> = {
+  annotated_image_base64: 'annotated',
+  repair_image_base64: 'repair',
+  infographic_base64: 'infographic',
+  image: 'capture',
+};
+
+const IMAGE_LABEL_MAP: Record<string, string> = {
+  annotated_image_base64: 'Annotated Damage',
+  repair_image_base64: 'Repair Visualization',
+  infographic_base64: 'Cost Estimate',
+  image: 'Photo Capture',
+};
+
 function inferProgress(toolCalls: ToolCall[]): ClaimProgress {
   const tools = toolCalls.map((tc) => tc.tool);
   const hasResult = (t: string) => toolCalls.some((tc) => tc.tool === t && tc.result);
@@ -36,26 +50,29 @@ function inferProgress(toolCalls: ToolCall[]): ClaimProgress {
   };
 }
 
+const INITIAL_PROGRESS: ClaimProgress = {
+  identityVerified: false,
+  lossTypeIdentified: false,
+  damageDocumented: false,
+  weatherVerified: false,
+  fraudAnalyzed: false,
+  estimateGenerated: false,
+  triageDecided: false,
+  summaryConfirmed: false,
+  fnolSubmitted: false,
+};
+
 export function useClaimSession() {
   const [state, setState] = useState<SessionState>({
     connected: false,
     recording: false,
+    thinking: false,
     sessionId: null,
     currentAgent: 'Intake',
     transcripts: [],
     toolCalls: [],
     images: [],
-    claimProgress: {
-      identityVerified: false,
-      lossTypeIdentified: false,
-      damageDocumented: false,
-      weatherVerified: false,
-      fraudAnalyzed: false,
-      estimateGenerated: false,
-      triageDecided: false,
-      summaryConfirmed: false,
-      fnolSubmitted: false,
-    },
+    claimProgress: { ...INITIAL_PROGRESS },
     sessionStartTime: null,
     agentTransferFlash: false,
   });
@@ -100,6 +117,8 @@ export function useClaimSession() {
 
   const enqueueAudio = useCallback(
     (pcmData: ArrayBuffer) => {
+      // Cap queue size to prevent memory issues
+      if (audioQueueRef.current.length > 50) return;
       const int16 = new Int16Array(pcmData);
       const float32 = new Float32Array(int16.length);
       for (let i = 0; i < int16.length; i++) {
@@ -116,7 +135,6 @@ export function useClaimSession() {
   const handleWSMessage = useCallback(
     (event: MessageEvent) => {
       if (event.data instanceof Blob) {
-        // Binary audio from server
         event.data.arrayBuffer().then((buf) => enqueueAudio(buf));
         return;
       }
@@ -138,9 +156,14 @@ export function useClaimSession() {
             }));
             break;
 
+          case 'thinking':
+            setState((s) => ({ ...s, thinking: msg.status }));
+            break;
+
           case 'transcript':
             setState((s) => ({
               ...s,
+              thinking: false,
               transcripts: [
                 ...s.transcripts,
                 {
@@ -185,42 +208,21 @@ export function useClaimSession() {
                 }
               }
 
-              // Extract images from result
+              // Also extract images from result (fallback for tools that embed images)
               const newImages: CapturedImage[] = [];
               const r = msg.result as Record<string, unknown>;
-              if (r.image && typeof r.image === 'string') {
-                newImages.push({
-                  id: nextId('img'),
-                  src: r.image.startsWith('data:') ? r.image : `data:image/jpeg;base64,${r.image}`,
-                  label: (r.label as string) || msg.tool,
-                  timestamp: Date.now(),
-                  type:
-                    msg.tool === 'annotate_damage'
-                      ? 'annotated'
-                      : msg.tool === 'estimate_repair'
-                        ? 'estimate'
-                        : 'capture',
-                });
-              }
-              if (r.annotated_image && typeof r.annotated_image === 'string') {
-                const img = r.annotated_image as string;
-                newImages.push({
-                  id: nextId('img'),
-                  src: img.startsWith('data:') ? img : `data:image/jpeg;base64,${img}`,
-                  label: 'Annotated Damage',
-                  timestamp: Date.now(),
-                  type: 'annotated',
-                });
-              }
-              if (r.infographic && typeof r.infographic === 'string') {
-                const img = r.infographic as string;
-                newImages.push({
-                  id: nextId('img'),
-                  src: img.startsWith('data:') ? img : `data:image/jpeg;base64,${img}`,
-                  label: 'Cost Estimate',
-                  timestamp: Date.now(),
-                  type: 'estimate',
-                });
+              for (const [key, imgType] of Object.entries(IMAGE_TYPE_MAP)) {
+                const val = r[key];
+                if (val && typeof val === 'string' && (val as string).length > 100) {
+                  const imgData = val as string;
+                  newImages.push({
+                    id: nextId('img'),
+                    src: imgData.startsWith('data:') ? imgData : `data:image/jpeg;base64,${imgData}`,
+                    label: IMAGE_LABEL_MAP[key] || msg.tool,
+                    timestamp: Date.now(),
+                    type: imgType,
+                  });
+                }
               }
 
               return {
@@ -230,6 +232,26 @@ export function useClaimSession() {
                 images: [...s.images, ...newImages],
               };
             });
+            break;
+          }
+
+          case 'image': {
+            // Dedicated image message from backend
+            const imgType = IMAGE_TYPE_MAP[msg.key] || 'capture';
+            const label = IMAGE_LABEL_MAP[msg.key] || msg.tool;
+            setState((s) => ({
+              ...s,
+              images: [
+                ...s.images,
+                {
+                  id: nextId('img'),
+                  src: msg.data.startsWith('data:') ? msg.data : `data:image/jpeg;base64,${msg.data}`,
+                  label,
+                  timestamp: Date.now(),
+                  type: imgType,
+                },
+              ],
+            }));
             break;
           }
 
@@ -243,20 +265,19 @@ export function useClaimSession() {
                 {
                   id: nextId('transfer'),
                   role: 'agent',
-                  text: `Transferring from ${msg.from} to ${msg.to} agent...`,
+                  text: `Transferring to ${msg.to}...`,
                   agent: msg.to,
                   timestamp: Date.now(),
                 },
               ],
             }));
-            // Reset flash after animation
             setTimeout(() => {
               setState((s) => ({ ...s, agentTransferFlash: false }));
             }, 1000);
             break;
 
           case 'turn_complete':
-            // No-op for now, could be used for UI cues
+            setState((s) => ({ ...s, thinking: false }));
             break;
         }
       } catch {
@@ -282,7 +303,6 @@ export function useClaimSession() {
     audioContextRef.current = ctx;
     const source = ctx.createMediaStreamSource(stream);
 
-    // Use ScriptProcessorNode for PCM capture (widely supported)
     const bufferSize = 4096;
     const processor = ctx.createScriptProcessor(bufferSize, 1, 1);
     processorRef.current = processor;
@@ -302,7 +322,6 @@ export function useClaimSession() {
 
       const now = Date.now();
       if (now - lastSendTime >= AUDIO_CHUNK_INTERVAL && wsRef.current?.readyState === WebSocket.OPEN) {
-        // Concatenate and send as binary
         const totalLen = audioBuffer.reduce((sum, b) => sum + b.length, 0);
         const merged = new Int16Array(totalLen);
         let offset = 0;
@@ -317,7 +336,7 @@ export function useClaimSession() {
     };
 
     source.connect(processor);
-    processor.connect(ctx.destination); // required for ScriptProcessor to work
+    processor.connect(ctx.destination);
   }, []);
 
   // Start video capture
@@ -331,7 +350,6 @@ export function useClaimSession() {
       videoRef.current.srcObject = stream;
     }
 
-    // Create canvas for frame capture
     if (!canvasRef.current) {
       canvasRef.current = document.createElement('canvas');
       canvasRef.current.width = 640;
@@ -354,26 +372,16 @@ export function useClaimSession() {
 
   // Connect to WebSocket and start session
   const startSession = useCallback(async () => {
-    // Reset state
     setState((s) => ({
       ...s,
       connected: false,
       recording: false,
+      thinking: false,
       sessionId: null,
       transcripts: [],
       toolCalls: [],
       images: [],
-      claimProgress: {
-        identityVerified: false,
-        lossTypeIdentified: false,
-        damageDocumented: false,
-        weatherVerified: false,
-        fraudAnalyzed: false,
-        estimateGenerated: false,
-        triageDecided: false,
-        summaryConfirmed: false,
-        fnolSubmitted: false,
-      },
+      claimProgress: { ...INITIAL_PROGRESS },
       sessionStartTime: null,
       agentTransferFlash: false,
     }));
@@ -399,12 +407,12 @@ export function useClaimSession() {
     ws.onmessage = handleWSMessage;
 
     ws.onclose = () => {
-      setState((s) => ({ ...s, connected: false, recording: false }));
+      setState((s) => ({ ...s, connected: false, recording: false, thinking: false }));
       cleanup();
     };
 
     ws.onerror = () => {
-      setState((s) => ({ ...s, connected: false, recording: false }));
+      setState((s) => ({ ...s, connected: false, recording: false, thinking: false }));
     };
   }, [startAudioCapture, startVideoCapture, handleWSMessage]);
 
@@ -439,7 +447,7 @@ export function useClaimSession() {
       wsRef.current.close();
     }
     cleanup();
-    setState((s) => ({ ...s, connected: false, recording: false }));
+    setState((s) => ({ ...s, connected: false, recording: false, thinking: false }));
   }, [cleanup]);
 
   const sendText = useCallback((text: string) => {

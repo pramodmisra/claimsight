@@ -71,12 +71,14 @@ export default function ImageGallery({ images }: ImageGalleryProps) {
                 className={`text-[9px] font-medium px-1.5 py-0.5 rounded-full ${
                   img.type === 'annotated'
                     ? 'bg-orange-500 text-white'
-                    : img.type === 'estimate'
+                    : img.type === 'estimate' || img.type === 'infographic'
                       ? 'bg-green-500 text-white'
-                      : 'bg-blue-500 text-white'
+                      : img.type === 'repair'
+                        ? 'bg-purple-500 text-white'
+                        : 'bg-blue-500 text-white'
                 }`}
               >
-                {img.type === 'annotated' ? 'AI' : img.type === 'estimate' ? '$' : 'RAW'}
+                {img.type === 'annotated' ? 'AI' : img.type === 'estimate' || img.type === 'infographic' ? '$' : img.type === 'repair' ? 'VIZ' : 'RAW'}
               </span>
             </div>
           </div>
@@ -109,16 +111,20 @@ export default function ImageGallery({ images }: ImageGalleryProps) {
                 className={`text-xs font-medium px-2 py-1 rounded-full ${
                   selectedImage.type === 'annotated'
                     ? 'bg-orange-100 text-orange-700'
-                    : selectedImage.type === 'estimate'
+                    : selectedImage.type === 'estimate' || selectedImage.type === 'infographic'
                       ? 'bg-green-100 text-green-700'
-                      : 'bg-blue-100 text-blue-700'
+                      : selectedImage.type === 'repair'
+                        ? 'bg-purple-100 text-purple-700'
+                        : 'bg-blue-100 text-blue-700'
                 }`}
               >
                 {selectedImage.type === 'annotated'
                   ? 'AI Annotated'
-                  : selectedImage.type === 'estimate'
+                  : selectedImage.type === 'estimate' || selectedImage.type === 'infographic'
                     ? 'Cost Estimate'
-                    : 'Raw Capture'}
+                    : selectedImage.type === 'repair'
+                      ? 'Repair Preview'
+                      : 'Raw Capture'}
               </span>
             </div>
             <button

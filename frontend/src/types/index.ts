@@ -25,7 +25,7 @@ export interface CapturedImage {
   src: string; // base64 data URL
   label?: string;
   timestamp: number;
-  type: 'capture' | 'annotated' | 'estimate';
+  type: 'capture' | 'annotated' | 'estimate' | 'repair' | 'infographic';
 }
 
 export interface AgentTransfer {
@@ -49,6 +49,7 @@ export interface ClaimProgress {
 export interface SessionState {
   connected: boolean;
   recording: boolean;
+  thinking: boolean;
   sessionId: string | null;
   currentAgent: string;
   transcripts: TranscriptMessage[];
@@ -63,6 +64,8 @@ export type WSIncomingMessage =
   | { type: 'transcript'; role: 'user' | 'agent'; text: string }
   | { type: 'tool_call'; tool: string; args: Record<string, unknown> }
   | { type: 'tool_result'; tool: string; result: Record<string, unknown> }
+  | { type: 'image'; tool: string; key: string; data: string }
   | { type: 'agent_transfer'; from: string; to: string }
   | { type: 'session_start'; session_id: string; agent: string }
+  | { type: 'thinking'; status: boolean }
   | { type: 'turn_complete' };

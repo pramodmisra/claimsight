@@ -110,10 +110,23 @@ def photo_capture(description: str, claim_id: str, damage_area: str) -> dict:
         damage_area: Which damage area this photo documents.
 
     Returns:
-        dict with photo reference and metadata.
+        dict with photo reference, metadata, and base64 image if available.
     """
     photo_id = f"photo_{uuid.uuid4().hex[:8]}"
-    return {
+
+    # Try to grab latest video frame from session buffer
+    image_base64 = ""
+    try:
+        from main import SESSION_FRAMES
+        # Get any active session's frame (single-user demo)
+        for sid, frame in SESSION_FRAMES.items():
+            if frame:
+                image_base64 = frame
+                break
+    except ImportError:
+        pass
+
+    result = {
         "photo_id": photo_id,
         "description": description,
         "damage_area": damage_area,
@@ -122,6 +135,15 @@ def photo_capture(description: str, claim_id: str, damage_area: str) -> dict:
         "storage_path": f"claims/{claim_id}/{photo_id}.jpg",
         "status": "captured",
     }
+
+    if image_base64:
+        result["image"] = image_base64
+        result["status"] = "captured_with_image"
+    else:
+        result["status"] = "captured_metadata_only"
+        result["note"] = "No live video frame available. Photo metadata recorded."
+
+    return result
 
 
 def estimate_repair(damage_items: str, deductible: float) -> dict:
