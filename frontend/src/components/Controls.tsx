@@ -1,0 +1,190 @@
+import { useState, type FormEvent } from 'react';
+
+interface ControlsProps {
+  connected: boolean;
+  recording: boolean;
+  micMuted: boolean;
+  cameraOn: boolean;
+  onStartSession: () => void;
+  onEndSession: () => void;
+  onToggleMic: () => void;
+  onToggleCamera: () => void;
+  onSendText: (text: string) => void;
+}
+
+export default function Controls({
+  connected,
+  recording,
+  micMuted,
+  cameraOn,
+  onStartSession,
+  onEndSession,
+  onToggleMic,
+  onToggleCamera,
+  onSendText,
+}: ControlsProps) {
+  const [textInput, setTextInput] = useState('');
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = textInput.trim();
+    if (trimmed && connected) {
+      onSendText(trimmed);
+      setTextInput('');
+    }
+  };
+
+  return (
+    <div className="bg-white border-t border-border px-4 py-3">
+      <div className="max-w-7xl mx-auto flex items-center gap-3">
+        {/* Start/End Session Button */}
+        {!connected ? (
+          <button
+            onClick={onStartSession}
+            className="bg-primary hover:bg-primary-dark text-white font-semibold px-6 py-2.5 rounded-xl transition-colors flex items-center gap-2 shadow-md shadow-primary/20 shrink-0"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
+              />
+            </svg>
+            Start Claim
+          </button>
+        ) : (
+          <button
+            onClick={onEndSession}
+            className="bg-red-600 hover:bg-red-700 text-white font-semibold px-6 py-2.5 rounded-xl transition-colors flex items-center gap-2 shadow-md shadow-red-600/20 shrink-0"
+          >
+            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+              <path
+                fillRule="evenodd"
+                d="M10 18a8 8 0 100-16 8 8 0 000 16zM8 7a1 1 0 00-1 1v4a1 1 0 001 1h4a1 1 0 001-1V8a1 1 0 00-1-1H8z"
+                clipRule="evenodd"
+              />
+            </svg>
+            End Session
+          </button>
+        )}
+
+        {/* Mic Toggle */}
+        <button
+          onClick={onToggleMic}
+          disabled={!connected}
+          className={`p-2.5 rounded-xl transition-colors shrink-0 ${
+            !connected
+              ? 'bg-gray-100 text-gray-300 cursor-not-allowed'
+              : micMuted
+                ? 'bg-red-100 text-red-600 hover:bg-red-200'
+                : 'bg-gray-100 text-text hover:bg-gray-200'
+          }`}
+          title={micMuted ? 'Unmute microphone' : 'Mute microphone'}
+        >
+          {micMuted ? (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"
+              />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"
+              />
+            </svg>
+          ) : (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"
+              />
+            </svg>
+          )}
+        </button>
+
+        {/* Camera Toggle */}
+        <button
+          onClick={onToggleCamera}
+          disabled={!connected}
+          className={`p-2.5 rounded-xl transition-colors shrink-0 ${
+            !connected
+              ? 'bg-gray-100 text-gray-300 cursor-not-allowed'
+              : !cameraOn
+                ? 'bg-red-100 text-red-600 hover:bg-red-200'
+                : 'bg-gray-100 text-text hover:bg-gray-200'
+          }`}
+          title={cameraOn ? 'Turn off camera' : 'Turn on camera'}
+        >
+          {!cameraOn ? (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z"
+              />
+              <line x1="3" y1="3" x2="21" y2="21" stroke="currentColor" strokeWidth={2} />
+            </svg>
+          ) : (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
+              />
+            </svg>
+          )}
+        </button>
+
+        {/* Connection Status */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div
+            className={`w-2 h-2 rounded-full ${
+              connected ? 'bg-green-500' : 'bg-gray-300'
+            }`}
+          />
+          <span className="text-xs text-text-muted">
+            {connected ? (recording ? 'Live' : 'Connected') : 'Disconnected'}
+          </span>
+        </div>
+
+        {/* Spacer */}
+        <div className="flex-1" />
+
+        {/* Text Input */}
+        <form onSubmit={handleSubmit} className="flex items-center gap-2 flex-1 max-w-md">
+          <input
+            type="text"
+            value={textInput}
+            onChange={(e) => setTextInput(e.target.value)}
+            placeholder={connected ? 'Type a message...' : 'Start a session to chat'}
+            disabled={!connected}
+            className="flex-1 px-4 py-2 border border-border rounded-xl text-sm bg-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
+          />
+          <button
+            type="submit"
+            disabled={!connected || !textInput.trim()}
+            className="p-2.5 bg-primary text-white rounded-xl hover:bg-primary-dark transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
+              />
+            </svg>
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

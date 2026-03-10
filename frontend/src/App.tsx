@@ -1,0 +1,142 @@
+import { useState } from 'react';
+import { useClaimSession } from './hooks/useClaimSession';
+import WelcomeScreen from './components/WelcomeScreen';
+import VideoStream from './components/VideoStream';
+import TranscriptPanel from './components/TranscriptPanel';
+import AgentBrain from './components/AgentBrain';
+import ImageGallery from './components/ImageGallery';
+import Controls from './components/Controls';
+
+function App() {
+  const [sessionStarted, setSessionStarted] = useState(false);
+  const {
+    state,
+    videoRef,
+    micMuted,
+    cameraOn,
+    startSession,
+    endSession,
+    sendText,
+    toggleMic,
+    toggleCamera,
+  } = useClaimSession();
+
+  const handleStart = () => {
+    setSessionStarted(true);
+    startSession();
+  };
+
+  const handleEnd = () => {
+    endSession();
+    // Don't reset sessionStarted — let user see transcript
+  };
+
+  const handleNewSession = () => {
+    setSessionStarted(false);
+  };
+
+  if (!sessionStarted) {
+    return <WelcomeScreen onStart={handleStart} />;
+  }
+
+  return (
+    <div className="h-screen flex flex-col bg-surface">
+      {/* Header */}
+      <header className="bg-slate-900 text-white px-6 py-3 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
+            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+              />
+            </svg>
+          </div>
+          <div>
+            <h1 className="text-lg font-bold leading-tight">
+              Claim<span className="text-blue-400">Sight</span>
+            </h1>
+            <p className="text-[10px] text-slate-400 -mt-0.5">AI Claims Assistant</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-4">
+          {state.sessionId && (
+            <div className="text-xs text-slate-400">
+              Session: <span className="font-mono text-slate-300">{state.sessionId.slice(0, 8)}</span>
+            </div>
+          )}
+          {!state.connected && sessionStarted && (
+            <button
+              onClick={handleNewSession}
+              className="text-xs text-slate-400 hover:text-white transition-colors"
+            >
+              New Session
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+        {/* Left Panel (60%) — Video + Transcript */}
+        <div className="flex-1 lg:w-[60%] flex flex-col min-h-0">
+          {/* Video */}
+          <div className="p-4 pb-2 shrink-0">
+            <VideoStream
+              videoRef={videoRef}
+              currentAgent={state.currentAgent}
+              recording={state.recording}
+              cameraOn={cameraOn}
+              agentTransferFlash={state.agentTransferFlash}
+            />
+          </div>
+
+          {/* Transcript */}
+          <div className="flex-1 mx-4 mb-2 bg-white rounded-xl border border-border shadow-sm overflow-hidden min-h-0">
+            <TranscriptPanel
+              transcripts={state.transcripts}
+              currentAgent={state.currentAgent}
+            />
+          </div>
+        </div>
+
+        {/* Right Panel (40%) — Agent Brain + Image Gallery */}
+        <div className="lg:w-[40%] flex flex-col border-l border-border min-h-0 bg-white/50">
+          {/* Agent Brain */}
+          <div className="flex-1 bg-white border-b border-border overflow-hidden min-h-0">
+            <AgentBrain
+              currentAgent={state.currentAgent}
+              sessionStartTime={state.sessionStartTime}
+              toolCalls={state.toolCalls}
+              claimProgress={state.claimProgress}
+              agentTransferFlash={state.agentTransferFlash}
+            />
+          </div>
+
+          {/* Image Gallery */}
+          <div className="h-[35%] overflow-y-auto custom-scrollbar bg-white">
+            <ImageGallery images={state.images} />
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Controls */}
+      <Controls
+        connected={state.connected}
+        recording={state.recording}
+        micMuted={micMuted}
+        cameraOn={cameraOn}
+        onStartSession={startSession}
+        onEndSession={handleEnd}
+        onToggleMic={toggleMic}
+        onToggleCamera={toggleCamera}
+        onSendText={sendText}
+      />
+    </div>
+  );
+}
+
+export default App;
