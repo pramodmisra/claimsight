@@ -4,7 +4,6 @@ import type {
   ClaimProgress,
   SessionState,
   ToolCall,
-  TranscriptMessage,
   WSIncomingMessage,
 } from '../types';
 
