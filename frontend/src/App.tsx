@@ -163,6 +163,7 @@ function App() {
               recording={state.recording}
               cameraOn={cameraOn}
               agentTransferFlash={state.agentTransferFlash}
+              captureFlash={state.captureFlash}
             />
           </div>
 

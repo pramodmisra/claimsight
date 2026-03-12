@@ -58,6 +58,7 @@ export interface SessionState {
   claimProgress: ClaimProgress;
   sessionStartTime: number | null;
   agentTransferFlash: boolean;
+  captureFlash: boolean;
 }
 
 export type WSIncomingMessage =

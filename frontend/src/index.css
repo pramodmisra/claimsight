@@ -70,3 +70,33 @@ body {
 .fade-in-up {
   animation: fade-in-up 0.3s ease-out;
 }
+
+/* Camera capture flash effect */
+@keyframes capture-flash-white {
+  0% { opacity: 0.8; }
+  30% { opacity: 0; }
+  100% { opacity: 0; }
+}
+.capture-flash-white {
+  animation: capture-flash-white 1.5s ease-out forwards;
+}
+
+@keyframes capture-badge-in {
+  0% { opacity: 0; transform: scale(0.7); }
+  20% { opacity: 1; transform: scale(1.05); }
+  30% { opacity: 1; transform: scale(1); }
+  80% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.95); }
+}
+.capture-badge {
+  animation: capture-badge-in 1.5s ease-out forwards;
+}
+
+@keyframes capture-flash-overlay {
+  0% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.capture-flash-overlay {
+  animation: capture-flash-overlay 1.5s ease-out forwards;
+}

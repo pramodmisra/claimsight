@@ -74,6 +74,7 @@ export function useClaimSession() {
     claimProgress: { ...INITIAL_PROGRESS },
     sessionStartTime: null,
     agentTransferFlash: false,
+    captureFlash: false,
   });
 
   const wsRef = useRef<WebSocket | null>(null);
@@ -176,7 +177,8 @@ export function useClaimSession() {
             }));
             break;
 
-          case 'tool_call':
+          case 'tool_call': {
+            const isPhotoTool = ['photo_capture', 'annotate_damage', 'damage_assessment'].includes(msg.tool);
             setState((s) => {
               const tc: ToolCall = {
                 id: nextId('tc'),
@@ -189,9 +191,16 @@ export function useClaimSession() {
                 ...s,
                 toolCalls: newCalls,
                 claimProgress: inferProgress(newCalls),
+                captureFlash: isPhotoTool ? true : s.captureFlash,
               };
             });
+            if (isPhotoTool) {
+              setTimeout(() => {
+                setState((s) => ({ ...s, captureFlash: false }));
+              }, 1500);
+            }
             break;
+          }
 
           case 'tool_result': {
             setState((s) => {
@@ -383,6 +392,7 @@ export function useClaimSession() {
       claimProgress: { ...INITIAL_PROGRESS },
       sessionStartTime: null,
       agentTransferFlash: false,
+      captureFlash: false,
     }));
 
     const ws = new WebSocket(WS_URL);
