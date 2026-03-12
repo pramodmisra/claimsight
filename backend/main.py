@@ -86,6 +86,7 @@ def _extract_images_from_result(result_data: dict) -> list[dict]:
 
 async def process_text_turn(ws: WebSocket, user_id: str, session_id: str, text: str, current_agent: str):
     """Process a single text turn through the ADK agent and send results back."""
+    print(f"[TURN] Processing: user={user_id}, session={session_id}, text={text[:80]!r}, agent={current_agent}")
     content = types.Content(
         role="user",
         parts=[types.Part(text=text)],
@@ -104,11 +105,13 @@ async def process_text_turn(ws: WebSocket, user_id: str, session_id: str, text: 
     agent_texts = []
 
     try:
+        print(f"[TURN] Calling runner.run_async...")
         async for event in runner.run_async(
             user_id=user_id,
             session_id=session_id,
             new_message=content,
         ):
+            print(f"[TURN] Event received: author={getattr(event, 'author', '?')}")
             if not event.content or not event.content.parts:
                 continue
 
@@ -230,17 +233,20 @@ async def claim_session(websocket: WebSocket):
     })
 
     # Send initial greeting
+    print(f"[WS] Sending initial greeting for session {session_id}")
     current_agent = await process_text_turn(
         websocket, user_id, session_id,
         "Hello, I need to file an insurance claim.",
         current_agent,
     )
+    print(f"[WS] Initial greeting complete for session {session_id}")
 
     try:
         while True:
             message = await websocket.receive()
 
             if message.get("type") == "websocket.disconnect":
+                print(f"[WS] Client disconnected: {session_id}")
                 break
 
             # Skip binary audio for now (live mode)
@@ -259,6 +265,7 @@ async def claim_session(websocket: WebSocket):
                 if msg_type == "text":
                     user_text = data.get("text", "").strip()
                     if user_text:
+                        print(f"[WS] Received text from client: {user_text[:80]!r}")
                         current_agent = await process_text_turn(
                             websocket, user_id, session_id,
                             user_text, current_agent,
@@ -274,9 +281,9 @@ async def claim_session(websocket: WebSocket):
                         SESSION_FRAMES[session_id] = frame_data
 
     except WebSocketDisconnect:
-        pass
+        print(f"[WS] WebSocketDisconnect for session {session_id}")
     except Exception as e:
-        print(f"WebSocket error: {e}")
+        print(f"[WS] WebSocket error for session {session_id}: {e}")
         traceback.print_exc()
     finally:
         # Cleanup frame buffer
