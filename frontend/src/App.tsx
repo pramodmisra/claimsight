@@ -62,6 +62,9 @@ function App() {
     lastSpokenIndexRef.current = transcripts.length - 1;
   }, [state.transcripts, state.currentAgent, voiceEnabled, speak]);
 
+  // Queue a message to send after WebSocket connects
+  const pendingScenarioRef = useRef<string | null>(null);
+
   const handleStart = () => {
     setSessionStarted(true);
     startSession();
@@ -70,6 +73,22 @@ function App() {
       setTimeout(() => enableListening(), 1500);
     }
   };
+
+  const handleStartWithScenario = (scenarioText: string) => {
+    pendingScenarioRef.current = scenarioText;
+    setSessionStarted(true);
+    startSession();
+  };
+
+  // Send pending scenario text once connected and initial greeting is done
+  useEffect(() => {
+    if (state.connected && pendingScenarioRef.current && state.transcripts.length > 0) {
+      const text = pendingScenarioRef.current;
+      pendingScenarioRef.current = null;
+      // Small delay to let the initial agent greeting arrive first
+      setTimeout(() => sendText(text), 2000);
+    }
+  }, [state.connected, state.transcripts.length, sendText]);
 
   const handleEnd = () => {
     endSession();
@@ -80,11 +99,12 @@ function App() {
 
   const handleNewSession = () => {
     setSessionStarted(false);
+    pendingScenarioRef.current = null;
     lastSpokenIndexRef.current = -1;
   };
 
   if (!sessionStarted) {
-    return <WelcomeScreen onStart={handleStart} />;
+    return <WelcomeScreen onStart={handleStart} onStartWithScenario={handleStartWithScenario} />;
   }
 
   return (

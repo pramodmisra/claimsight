@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 
 # --- Demo policyholder data (replaces Firestore in dev) ---
 DEMO_POLICYHOLDERS = {
+    # --- Property / Homeowners ---
     "HO-2024-78901": {
         "name": "John Smith",
         "policy_number": "HO-2024-78901",
@@ -20,6 +21,37 @@ DEMO_POLICYHOLDERS = {
         "email": "john.smith@example.com",
         "address": "1234 Oak Lane, Atlanta, GA 30301",
     },
+    "HO-2024-55432": {
+        "name": "Emily Chen",
+        "policy_number": "HO-2024-55432",
+        "type": "homeowners",
+        "coverage": "$520,000",
+        "deductible": "$2,000",
+        "deductible_amount": 2000.0,
+        "email": "emily.chen@example.com",
+        "address": "892 Maple Drive, Houston, TX 77002",
+    },
+    "HO-2024-99210": {
+        "name": "Robert Martinez",
+        "policy_number": "HO-2024-99210",
+        "type": "homeowners",
+        "coverage": "$275,000",
+        "deductible": "$1,500",
+        "deductible_amount": 1500.0,
+        "email": "r.martinez@example.com",
+        "address": "456 Pine Street, Miami, FL 33101",
+    },
+    "HO-2024-33087": {
+        "name": "Lisa Thompson",
+        "policy_number": "HO-2024-33087",
+        "type": "homeowners",
+        "coverage": "$425,000",
+        "deductible": "$1,000",
+        "deductible_amount": 1000.0,
+        "email": "lisa.t@example.com",
+        "address": "2100 Birch Avenue, Denver, CO 80201",
+    },
+    # --- Auto ---
     "AU-2024-45678": {
         "name": "Sarah Johnson",
         "policy_number": "AU-2024-45678",
@@ -30,6 +62,27 @@ DEMO_POLICYHOLDERS = {
         "email": "sarah.j@example.com",
         "vehicle": "2023 Toyota Camry, Silver, VIN: 4T1BF1FK5CU123456",
     },
+    "AU-2024-67890": {
+        "name": "James Wilson",
+        "policy_number": "AU-2024-67890",
+        "type": "auto",
+        "coverage": "$150,000",
+        "deductible": "$750",
+        "deductible_amount": 750.0,
+        "email": "james.w@example.com",
+        "vehicle": "2024 Honda CR-V, Blue, VIN: 7FARW2H93PE012345",
+    },
+    "AU-2024-22156": {
+        "name": "Priya Patel",
+        "policy_number": "AU-2024-22156",
+        "type": "auto",
+        "coverage": "$75,000",
+        "deductible": "$500",
+        "deductible_amount": 500.0,
+        "email": "priya.p@example.com",
+        "vehicle": "2022 Tesla Model 3, White, VIN: 5YJ3E1EA1NF234567",
+    },
+    # --- General Liability ---
     "GL-2024-11223": {
         "name": "Mike Davis",
         "policy_number": "GL-2024-11223",
@@ -39,6 +92,47 @@ DEMO_POLICYHOLDERS = {
         "deductible_amount": 2500.0,
         "email": "mike.davis@example.com",
         "business": "Davis Construction LLC",
+    },
+    "GL-2024-44789": {
+        "name": "Angela Brooks",
+        "policy_number": "GL-2024-44789",
+        "type": "general_liability",
+        "coverage": "$2,000,000",
+        "deductible": "$5,000",
+        "deductible_amount": 5000.0,
+        "email": "a.brooks@example.com",
+        "business": "Brooks Catering Co.",
+    },
+    "GL-2024-88341": {
+        "name": "David Kim",
+        "policy_number": "GL-2024-88341",
+        "type": "general_liability",
+        "coverage": "$500,000",
+        "deductible": "$1,000",
+        "deductible_amount": 1000.0,
+        "email": "d.kim@example.com",
+        "business": "Kim's Fitness Studio",
+    },
+    # --- Additional demo policyholders for complex scenarios ---
+    "HO-2024-77564": {
+        "name": "Karen Williams",
+        "policy_number": "HO-2024-77564",
+        "type": "homeowners",
+        "coverage": "$480,000",
+        "deductible": "$2,500",
+        "deductible_amount": 2500.0,
+        "email": "karen.w@example.com",
+        "address": "3201 Coastal Blvd, Sarasota, FL 34236",
+    },
+    "AU-2024-91034": {
+        "name": "Marcus Brown",
+        "policy_number": "AU-2024-91034",
+        "type": "auto",
+        "coverage": "$200,000",
+        "deductible": "$1,000",
+        "deductible_amount": 1000.0,
+        "email": "marcus.b@example.com",
+        "vehicle": "2024 Ford F-150, Black, VIN: 1FTFW1E87NFA98765",
     },
 }
 

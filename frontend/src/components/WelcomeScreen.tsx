@@ -1,11 +1,14 @@
+import DemoScenarios from './DemoScenarios';
+
 interface WelcomeScreenProps {
   onStart: () => void;
+  onStartWithScenario: (text: string) => void;
 }
 
-export default function WelcomeScreen({ onStart }: WelcomeScreenProps) {
+export default function WelcomeScreen({ onStart, onStartWithScenario }: WelcomeScreenProps) {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-slate-100 flex items-center justify-center p-4">
-      <div className="max-w-2xl w-full text-center">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-slate-100 flex items-center justify-center p-4 overflow-y-auto">
+      <div className="max-w-4xl w-full text-center py-8">
         {/* Logo / Brand */}
         <div className="mb-8">
           <div className="inline-flex items-center justify-center w-20 h-20 bg-primary rounded-2xl shadow-lg shadow-primary/30 mb-6">
@@ -99,6 +102,9 @@ export default function WelcomeScreen({ onStart }: WelcomeScreenProps) {
         <p className="mt-6 text-xs text-text-muted">
           Microphone and camera access required. Your session is private and secure.
         </p>
+
+        {/* Demo Scenarios */}
+        <DemoScenarios onSelectScenario={onStartWithScenario} />
 
         {/* Powered by */}
         <div className="mt-10 flex items-center justify-center gap-2 text-xs text-text-muted">
