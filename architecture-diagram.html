@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1200">
+<title>ClaimSight - System Architecture</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    background: #f8fafc;
+    color: #1e293b;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  .diagram {
+    width: 1200px;
+    min-height: 900px;
+    background: linear-gradient(180deg, #f0f5ff 0%, #f8fafc 100%);
+    position: relative;
+    padding: 28px 32px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .title-bar {
+    text-align: center;
+    margin-bottom: 2px;
+  }
+  .title-bar h1 {
+    font-size: 22px;
+    font-weight: 700;
+    color: #0f172a;
+    letter-spacing: -0.3px;
+  }
+  .title-bar h1 span { color: #2563eb; }
+  .title-bar .subtitle {
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 2px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  /* Layer styling */
+  .layer {
+    border-radius: 12px;
+    padding: 14px 18px;
+    position: relative;
+  }
+  .layer-label {
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .layer-label::before {
+    content: '';
+    width: 3px;
+    height: 14px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  /* User layer */
+  .layer-user {
+    background: #eff6ff;
+    border: 1.5px solid #bfdbfe;
+  }
+  .layer-user .layer-label { color: #1d4ed8; }
+  .layer-user .layer-label::before { background: #3b82f6; }
+
+  /* Frontend layer */
+  .layer-frontend {
+    background: #f0fdf4;
+    border: 1.5px solid #bbf7d0;
+  }
+  .layer-frontend .layer-label { color: #15803d; }
+  .layer-frontend .layer-label::before { background: #22c55e; }
+
+  /* Backend layer */
+  .layer-backend {
+    background: #fff;
+    border: 1.5px solid #c7d2fe;
+    box-shadow: 0 1px 8px rgba(37,99,235,0.06);
+    flex: 1;
+  }
+  .layer-backend .layer-label { color: #4338ca; }
+  .layer-backend .layer-label::before { background: #6366f1; }
+
+  /* External layer */
+  .layer-external {
+    background: #fefce8;
+    border: 1.5px solid #fde68a;
+  }
+  .layer-external .layer-label { color: #a16207; }
+  .layer-external .layer-label::before { background: #eab308; }
+
+  /* Infra layer */
+  .layer-infra {
+    background: #f1f5f9;
+    border: 1.5px solid #cbd5e1;
+  }
+  .layer-infra .layer-label { color: #475569; }
+  .layer-infra .layer-label::before { background: #64748b; }
+
+  /* Component boxes */
+  .component {
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 42px;
+    transition: transform 0.15s;
+  }
+  .component:hover { transform: translateY(-1px); }
+  .component .sub {
+    font-size: 9.5px;
+    font-weight: 400;
+    opacity: 0.75;
+  }
+
+  .comp-blue {
+    background: #dbeafe;
+    border: 1.5px solid #93c5fd;
+    color: #1e40af;
+  }
+  .comp-green {
+    background: #dcfce7;
+    border: 1.5px solid #86efac;
+    color: #166534;
+  }
+  .comp-indigo {
+    background: #e0e7ff;
+    border: 1.5px solid #a5b4fc;
+    color: #3730a3;
+  }
+  .comp-violet {
+    background: #ede9fe;
+    border: 1.5px solid #c4b5fd;
+    color: #5b21b6;
+  }
+  .comp-amber {
+    background: #fef3c7;
+    border: 1.5px solid #fcd34d;
+    color: #92400e;
+  }
+  .comp-rose {
+    background: #ffe4e6;
+    border: 1.5px solid #fda4af;
+    color: #9f1239;
+  }
+  .comp-slate {
+    background: #e2e8f0;
+    border: 1.5px solid #94a3b8;
+    color: #334155;
+  }
+  .comp-teal {
+    background: #ccfbf1;
+    border: 1.5px solid #5eead4;
+    color: #115e59;
+  }
+  .comp-orange {
+    background: #ffedd5;
+    border: 1.5px solid #fdba74;
+    color: #9a3412;
+  }
+
+  /* Grid layouts */
+  .row { display: flex; gap: 10px; align-items: stretch; }
+  .row-center { justify-content: center; }
+
+  .user-row { display: flex; gap: 10px; justify-content: center; }
+  .user-row .component { min-width: 130px; }
+
+  .frontend-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+  }
+
+  .backend-inner {
+    display: flex;
+    gap: 12px;
+  }
+  .backend-left {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 200px;
+    flex-shrink: 0;
+  }
+  .backend-right {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .agent-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .agent-row {
+    display: flex;
+    gap: 8px;
+  }
+  .agent-row .component { flex: 1; }
+  .root-agent {
+    border-width: 2px !important;
+    font-size: 13px;
+  }
+
+  .external-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  .infra-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  /* Arrow connectors */
+  .arrow-section {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 22px;
+    position: relative;
+  }
+  .arrow-section .arrow-line {
+    width: 2px;
+    height: 100%;
+    background: #94a3b8;
+    position: relative;
+  }
+  .arrow-section .arrow-line::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid #94a3b8;
+  }
+  .arrow-label {
+    font-size: 9px;
+    color: #64748b;
+    background: #f8fafc;
+    padding: 1px 8px;
+    border-radius: 4px;
+    border: 1px solid #e2e8f0;
+    position: absolute;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+  .arrow-label-left { left: calc(50% + 16px); }
+  .arrow-label-right { right: calc(50% + 16px); }
+
+  /* Bidirectional arrow */
+  .arrow-bidi {
+    height: 26px;
+  }
+  .arrow-bidi .arrow-line::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-bottom: 6px solid #94a3b8;
+  }
+
+  /* Routing arrows inside agent section */
+  .route-arrow {
+    color: #6366f1;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+    padding: 2px 0;
+    letter-spacing: 1px;
+  }
+
+  /* Parallel badge */
+  .badge-parallel {
+    font-size: 8px;
+    background: #fecaca;
+    color: #991b1b;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    font-size: 10.5px;
+    color: #64748b;
+    padding: 6px 0 2px;
+    border-top: 1px solid #e2e8f0;
+    letter-spacing: 0.2px;
+  }
+  .footer strong { color: #2563eb; font-weight: 600; }
+
+  /* Internal arrow for agent routing */
+  .agent-section-wrapper {
+    position: relative;
+    border: 1.5px dashed #c7d2fe;
+    border-radius: 10px;
+    padding: 10px;
+    background: #fafafe;
+  }
+  .agent-section-title {
+    font-size: 9px;
+    font-weight: 700;
+    color: #6366f1;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+</style>
+</head>
+<body>
+<div class="diagram">
+
+  <!-- Title -->
+  <div class="title-bar">
+    <h1><span>ClaimSight</span> &mdash; System Architecture</h1>
+    <div class="subtitle">AI-Powered Insurance Claims Processing with Live Agents</div>
+  </div>
+
+  <!-- USER LAYER -->
+  <div class="layer layer-user">
+    <div class="layer-label">User Device</div>
+    <div class="user-row">
+      <div class="component comp-blue">
+        Phone / Browser
+        <span class="sub">Any modern device</span>
+      </div>
+      <div class="component comp-blue">
+        Camera
+        <span class="sub">Photo + video capture</span>
+      </div>
+      <div class="component comp-blue">
+        Microphone
+        <span class="sub">Voice input (BIDI mode)</span>
+      </div>
+      <div class="component comp-blue">
+        Text Input
+        <span class="sub">Chat interface</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Arrow: User -> Frontend -->
+  <div class="arrow-section">
+    <div class="arrow-line"></div>
+    <span class="arrow-label arrow-label-left">HTTPS + Media Streams</span>
+  </div>
+
+  <!-- FRONTEND LAYER -->
+  <div class="layer layer-frontend">
+    <div class="layer-label">React Frontend &nbsp;(Vite + TailwindCSS 4)</div>
+    <div class="frontend-grid">
+      <div class="component comp-green">
+        VideoStream
+        <span class="sub">Live camera feed</span>
+      </div>
+      <div class="component comp-green">
+        TranscriptPanel
+        <span class="sub">Conversation history</span>
+      </div>
+      <div class="component comp-green" style="grid-column: span 1;">
+        AgentBrain Dashboard
+        <span class="sub">9-step progress / tool calls / active agent</span>
+      </div>
+      <div class="component comp-green">
+        ImageGallery
+        <span class="sub">Annotated photos</span>
+      </div>
+      <div class="component comp-green">
+        Controls
+        <span class="sub">Mode toggle / actions</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Arrow: Frontend <-> Backend (bidirectional) -->
+  <div class="arrow-section arrow-bidi">
+    <div class="arrow-line"></div>
+    <span class="arrow-label arrow-label-left">WebSocket &mdash; Bidirectional JSON + Video Frames</span>
+  </div>
+
+  <!-- BACKEND LAYER -->
+  <div class="layer layer-backend">
+    <div class="layer-label">FastAPI Backend on Google Cloud Run</div>
+    <div class="backend-inner">
+      <!-- Left: Gateway + Runner -->
+      <div class="backend-left">
+        <div class="component comp-indigo" style="min-height: 52px;">
+          WebSocket Gateway
+          <span class="sub">Text mode + BIDI live mode</span>
+        </div>
+        <div class="component comp-violet" style="min-height: 52px;">
+          Google ADK Runner
+          <span class="sub">Orchestrates agent pipeline</span>
+        </div>
+      </div>
+      <!-- Right: Agent Hierarchy -->
+      <div class="backend-right">
+        <div class="agent-section-wrapper">
+          <div class="agent-section-title">Multi-Agent Hierarchy (Google ADK)</div>
+          <!-- Root agent -->
+          <div class="component comp-indigo root-agent" style="margin-bottom: 6px;">
+            ClaimSight Triage
+            <span class="sub">Root Agent &mdash; classifies claim type and routes</span>
+          </div>
+          <div class="route-arrow">routes to</div>
+          <!-- Sub-agents row -->
+          <div class="agent-row" style="margin-top: 4px;">
+            <div class="component comp-teal">
+              Maya
+              <span class="sub">Property &middot; 17 tools</span>
+            </div>
+            <div class="component comp-blue">
+              Alex
+              <span class="sub">Auto &middot; 6 tools</span>
+            </div>
+            <div class="component comp-orange">
+              Jordan
+              <span class="sub">Liability &middot; 5 tools</span>
+            </div>
+            <div class="component comp-rose">
+              Fraud Sentinel
+              <span class="sub">11 tools &nbsp;<span class="badge-parallel">PARALLEL</span></span>
+            </div>
+            <div class="component comp-amber">
+              Weather Verifier
+              <span class="sub">1 tool</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Arrow: Backend -> External -->
+  <div class="arrow-section">
+    <div class="arrow-line"></div>
+    <span class="arrow-label arrow-label-left">API Calls</span>
+  </div>
+
+  <!-- EXTERNAL SERVICES LAYER -->
+  <div class="layer layer-external">
+    <div class="layer-label">External Services + AI Models</div>
+    <div class="external-grid">
+      <div class="component comp-amber">
+        Gemini 2.5 Flash
+        <span class="sub">LLM for all agents</span>
+      </div>
+      <div class="component comp-amber">
+        Gemini 3.1 Flash Image Preview
+        <span class="sub">Annotated photos, repair viz, infographics</span>
+      </div>
+      <div class="component comp-amber">
+        Plaid API Sandbox
+        <span class="sub">Financial verification</span>
+      </div>
+      <div class="component comp-amber">
+        c2pa-python
+        <span class="sub">Content provenance / authenticity</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- INFRASTRUCTURE LAYER -->
+  <div class="layer layer-infra">
+    <div class="layer-label">Infrastructure</div>
+    <div class="infra-grid">
+      <div class="component comp-slate">
+        Google Cloud Run
+        <span class="sub">Container hosting + auto-scaling</span>
+      </div>
+      <div class="component comp-slate">
+        InMemorySessionService
+        <span class="sub">ADK session management</span>
+      </div>
+      <div class="component comp-slate">
+        In-Memory Claims Store
+        <span class="sub">Claim state persistence</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    Built with <strong>Google ADK</strong> + <strong>Gemini 2.5 Flash</strong> &nbsp;|&nbsp; Deployed on <strong>Google Cloud Run</strong>
+  </div>
+
+</div>
+</body>
+</html>

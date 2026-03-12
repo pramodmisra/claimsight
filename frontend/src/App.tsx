@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useClaimSession } from './hooks/useClaimSession';
+import { useVoice } from './hooks/useVoice';
 import WelcomeScreen from './components/WelcomeScreen';
 import VideoStream from './components/VideoStream';
 import TranscriptPanel from './components/TranscriptPanel';
@@ -21,18 +22,61 @@ function App() {
     toggleCamera,
   } = useClaimSession();
 
+  // Voice: STT sends recognized speech as text, TTS speaks agent responses
+  const handleVoiceTranscript = useCallback(
+    (text: string) => {
+      if (state.connected) {
+        sendText(text);
+      }
+    },
+    [state.connected, sendText]
+  );
+
+  const {
+    voiceEnabled,
+    isSpeaking,
+    isListening,
+    interimText,
+    speak,
+    cancelSpeech,
+    enableListening,
+    stopListening,
+    toggleVoice,
+  } = useVoice(handleVoiceTranscript);
+
+  // Auto-speak new agent transcripts
+  const lastSpokenIndexRef = useRef(-1);
+  useEffect(() => {
+    if (!voiceEnabled) return;
+    const transcripts = state.transcripts;
+    for (let i = lastSpokenIndexRef.current + 1; i < transcripts.length; i++) {
+      const msg = transcripts[i];
+      if (msg.role === 'agent' && msg.text) {
+        speak(msg.text, state.currentAgent);
+      }
+    }
+    lastSpokenIndexRef.current = transcripts.length - 1;
+  }, [state.transcripts, state.currentAgent, voiceEnabled, speak]);
+
   const handleStart = () => {
     setSessionStarted(true);
     startSession();
+    // Start listening after a short delay for the session to connect
+    if (voiceEnabled) {
+      setTimeout(() => enableListening(), 1500);
+    }
   };
 
   const handleEnd = () => {
     endSession();
+    cancelSpeech();
+    stopListening();
     // Don't reset sessionStarted — let user see transcript
   };
 
   const handleNewSession = () => {
     setSessionStarted(false);
+    lastSpokenIndexRef.current = -1;
   };
 
   if (!sessionStarted) {
@@ -131,10 +175,15 @@ function App() {
         thinking={state.thinking}
         micMuted={micMuted}
         cameraOn={cameraOn}
+        voiceEnabled={voiceEnabled}
+        isSpeaking={isSpeaking}
+        isListening={isListening}
+        interimText={interimText}
         onStartSession={startSession}
         onEndSession={handleEnd}
         onToggleMic={toggleMic}
         onToggleCamera={toggleCamera}
+        onToggleVoice={toggleVoice}
         onSendText={sendText}
       />
     </div>

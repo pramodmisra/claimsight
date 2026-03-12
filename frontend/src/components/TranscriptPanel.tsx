@@ -7,7 +7,7 @@ interface TranscriptPanelProps {
   thinking?: boolean;
 }
 
-export default function TranscriptPanel({ transcripts, currentAgent, thinking }: TranscriptPanelProps) {
+export default function TranscriptPanel({ transcripts, currentAgent: _currentAgent, thinking }: TranscriptPanelProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const prevAgentRef = useRef<string | null>(null);
 

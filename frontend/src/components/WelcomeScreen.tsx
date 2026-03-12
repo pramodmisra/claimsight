@@ -41,7 +41,7 @@ export default function WelcomeScreen({ onStart }: WelcomeScreenProps) {
             </div>
             <h3 className="font-semibold text-text text-sm mb-1">Voice-First</h3>
             <p className="text-xs text-text-muted">
-              Speak naturally — our AI understands and processes your claim in real-time.
+              Speak naturally — AI listens, understands, and responds with a distinct voice for each specialist agent.
             </p>
           </div>
 

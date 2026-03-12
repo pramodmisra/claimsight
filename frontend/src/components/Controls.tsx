@@ -6,10 +6,15 @@ interface ControlsProps {
   thinking?: boolean;
   micMuted: boolean;
   cameraOn: boolean;
+  voiceEnabled?: boolean;
+  isSpeaking?: boolean;
+  isListening?: boolean;
+  interimText?: string;
   onStartSession: () => void;
   onEndSession: () => void;
   onToggleMic: () => void;
   onToggleCamera: () => void;
+  onToggleVoice?: () => void;
   onSendText: (text: string) => void;
 }
 
@@ -19,10 +24,15 @@ export default function Controls({
   thinking,
   micMuted,
   cameraOn,
+  voiceEnabled,
+  isSpeaking,
+  isListening,
+  interimText,
   onStartSession,
   onEndSession,
   onToggleMic,
   onToggleCamera,
+  onToggleVoice,
   onSendText,
 }: ControlsProps) {
   const [textInput, setTextInput] = useState('');
@@ -146,16 +156,59 @@ export default function Controls({
           )}
         </button>
 
-        {/* Connection Status */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <div
-            className={`w-2 h-2 rounded-full ${
-              connected ? 'bg-green-500' : 'bg-gray-300'
+        {/* Voice Toggle */}
+        {onToggleVoice && (
+          <button
+            onClick={onToggleVoice}
+            disabled={!connected}
+            className={`p-2.5 rounded-xl transition-colors shrink-0 ${
+              !connected
+                ? 'bg-gray-100 text-gray-300 cursor-not-allowed'
+                : voiceEnabled
+                  ? 'bg-blue-100 text-blue-600 hover:bg-blue-200'
+                  : 'bg-gray-100 text-gray-400 hover:bg-gray-200'
             }`}
-          />
-          <span className="text-xs text-text-muted">
-            {connected ? (recording ? 'Live' : 'Connected') : 'Disconnected'}
-          </span>
+            title={voiceEnabled ? 'Voice mode ON (click to disable)' : 'Voice mode OFF (click to enable)'}
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M12 12h.01M8 12a4 4 0 014-4m0 8a4 4 0 004-4"
+              />
+            </svg>
+          </button>
+        )}
+
+        {/* Connection & Voice Status */}
+        <div className="flex flex-col items-start gap-0.5 shrink-0">
+          <div className="flex items-center gap-1.5">
+            <div
+              className={`w-2 h-2 rounded-full ${
+                connected ? 'bg-green-500' : 'bg-gray-300'
+              }`}
+            />
+            <span className="text-xs text-text-muted">
+              {connected ? (recording ? 'Live' : 'Connected') : 'Disconnected'}
+            </span>
+          </div>
+          {connected && voiceEnabled && (
+            <div className="flex items-center gap-1.5">
+              {isListening && (
+                <span className="flex items-center gap-1 text-[10px] text-blue-600">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500 pulse-dot" />
+                  Listening
+                </span>
+              )}
+              {isSpeaking && (
+                <span className="flex items-center gap-1 text-[10px] text-emerald-600">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 pulse-dot" />
+                  Speaking
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Spacer */}
@@ -167,7 +220,17 @@ export default function Controls({
             type="text"
             value={textInput}
             onChange={(e) => setTextInput(e.target.value)}
-            placeholder={connected ? (thinking ? 'Agent is thinking...' : 'Type a message...') : 'Start a session to chat'}
+            placeholder={
+              connected
+                ? thinking
+                  ? 'Agent is thinking...'
+                  : interimText
+                    ? interimText
+                    : voiceEnabled && isListening
+                      ? 'Listening... speak or type'
+                      : 'Type a message...'
+                : 'Start a session to chat'
+            }
             disabled={!connected || !!thinking}
             className="flex-1 px-4 py-2 border border-border rounded-xl text-sm bg-surface focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
           />
