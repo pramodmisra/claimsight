@@ -78,6 +78,10 @@ function App() {
     pendingScenarioRef.current = scenarioText;
     setSessionStarted(true);
     startSession();
+    // Enable voice listening after scenario text is sent
+    if (voiceEnabled) {
+      setTimeout(() => enableListening(), 4000);
+    }
   };
 
   // Send pending scenario text once connected and initial greeting is done
