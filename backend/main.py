@@ -15,7 +15,8 @@ import uuid
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel
 
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
@@ -71,6 +72,77 @@ async def get_claim(claim_id: str):
 @app.get("/api/claims")
 async def list_claims():
     return list(CLAIMS_STORE.values())
+
+
+# --- Google Cloud Text-to-Speech for natural agent voices ---
+_tts_client = None
+
+# Agent → Google Cloud TTS voice mapping (Neural2 = most natural)
+AGENT_TTS_VOICES: dict[str, dict] = {
+    "claimsight_triage": {"name": "en-US-Journey-F", "ssml_gender": "FEMALE"},
+    "maya_property":     {"name": "en-US-Journey-O", "ssml_gender": "FEMALE"},
+    "alex_auto":         {"name": "en-US-Journey-D", "ssml_gender": "MALE"},
+    "jordan_liability":  {"name": "en-US-Neural2-J", "ssml_gender": "MALE"},
+    "fraud_sentinel":    {"name": "en-US-Neural2-C", "ssml_gender": "FEMALE"},
+    "weather_verifier":  {"name": "en-US-Neural2-A", "ssml_gender": "MALE"},
+}
+
+
+def _get_tts_client():
+    global _tts_client
+    if _tts_client is None:
+        try:
+            from google.cloud import texttospeech
+            _tts_client = texttospeech.TextToSpeechClient()
+        except Exception as e:
+            print(f"[TTS] Failed to init client: {e}")
+    return _tts_client
+
+
+class TTSRequest(BaseModel):
+    text: str
+    agent: str = "claimsight_triage"
+
+
+@app.post("/api/tts")
+async def text_to_speech(req: TTSRequest):
+    """Convert text to natural speech using Google Cloud TTS."""
+    client = _get_tts_client()
+    if not client:
+        return Response(status_code=503, content="TTS service unavailable")
+
+    from google.cloud import texttospeech
+
+    voice_config = AGENT_TTS_VOICES.get(req.agent, AGENT_TTS_VOICES["claimsight_triage"])
+
+    # Truncate very long text to avoid TTS limits (5000 bytes)
+    text = req.text[:4500]
+
+    synthesis_input = texttospeech.SynthesisInput(text=text)
+    voice = texttospeech.VoiceSelectionParams(
+        language_code="en-US",
+        name=voice_config["name"],
+    )
+    audio_config = texttospeech.AudioConfig(
+        audio_encoding=texttospeech.AudioEncoding.MP3,
+        speaking_rate=1.05,
+        pitch=0.0,
+    )
+
+    try:
+        response = client.synthesize_speech(
+            input=synthesis_input,
+            voice=voice,
+            audio_config=audio_config,
+        )
+        return Response(
+            content=response.audio_content,
+            media_type="audio/mpeg",
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
+    except Exception as e:
+        print(f"[TTS] Synthesis error: {e}")
+        return Response(status_code=500, content=f"TTS error: {e}")
 
 
 def _extract_images_from_result(result_data: dict) -> list[dict]:
