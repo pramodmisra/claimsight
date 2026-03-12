@@ -23,13 +23,17 @@ function App() {
   } = useClaimSession();
 
   // Voice: STT sends recognized speech as text, TTS speaks agent responses
+  // Use a ref so the voice callback always sees the latest connected state
+  const connectedRef = useRef(false);
+  connectedRef.current = state.connected;
+
   const handleVoiceTranscript = useCallback(
     (text: string) => {
-      if (state.connected) {
+      if (connectedRef.current) {
         sendText(text);
       }
     },
-    [state.connected, sendText]
+    [sendText]
   );
 
   const {
