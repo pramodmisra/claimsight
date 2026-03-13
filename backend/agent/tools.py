@@ -208,15 +208,22 @@ def photo_capture(description: str, claim_id: str, damage_area: str) -> dict:
     """
     photo_id = f"photo_{uuid.uuid4().hex[:8]}"
 
-    # Try to grab latest video frame from session buffer
+    # Try uploaded images first, then live camera frame
     image_base64 = ""
     try:
-        from main import SESSION_FRAMES
-        # Get any active session's frame (single-user demo)
-        for sid, frame in SESSION_FRAMES.items():
-            if frame:
-                image_base64 = frame
+        from main import SESSION_UPLOADS, SESSION_FRAMES
+        # Check uploaded images first (consume from queue)
+        for sid, uploads in SESSION_UPLOADS.items():
+            if uploads:
+                image_base64 = uploads.pop(0)
+                print(f"[PHOTO] Using uploaded image for {claim_id}, {len(uploads)} remaining")
                 break
+        # Fall back to live camera frame
+        if not image_base64:
+            for sid, frame in SESSION_FRAMES.items():
+                if frame:
+                    image_base64 = frame
+                    break
     except ImportError:
         pass
 

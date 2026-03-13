@@ -28,7 +28,7 @@ export default function VideoStream({
 
   return (
     <div
-      className={`relative rounded-xl overflow-hidden bg-gray-900 aspect-video w-full transition-all duration-300 ${
+      className={`relative rounded-xl overflow-hidden bg-gray-900 aspect-video w-full max-h-full transition-all duration-300 ${
         agentTransferFlash ? 'agent-transfer-flash' : ''
       }`}
     >

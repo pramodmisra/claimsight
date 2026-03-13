@@ -55,6 +55,9 @@ runner = Runner(
 # Per-session video frame buffer (session_id -> base64 JPEG)
 SESSION_FRAMES: dict[str, str] = {}
 
+# Per-session uploaded image queue (session_id -> list of base64 images)
+SESSION_UPLOADS: dict[str, list[str]] = {}
+
 
 @app.get("/health", response_model=HealthResponse)
 async def health():
@@ -174,7 +177,11 @@ async def process_text_turn(ws: WebSocket, user_id: str, session_id: str, text: 
     # Send thinking indicator
     await ws.send_text(json.dumps({"type": "thinking", "status": True}))
 
+    # Only collect text from user-facing agents, not background sub-agents
+    PRIMARY_AGENTS = {"claimsight_triage", "maya_property", "alex_auto", "jordan_liability"}
     agent_texts = []
+    seen_texts = set()  # Deduplicate identical text fragments
+    last_text_author = None  # Track which agent produced text
 
     try:
         print(f"[TURN] Calling runner.run_async...")
@@ -183,14 +190,24 @@ async def process_text_turn(ws: WebSocket, user_id: str, session_id: str, text: 
             session_id=session_id,
             new_message=content,
         ):
-            print(f"[TURN] Event received: author={getattr(event, 'author', '?')}")
+            author = getattr(event, 'author', '')
+            print(f"[TURN] Event: author={author}, role={getattr(event.content, 'role', '?') if event.content else '?'}")
             if not event.content or not event.content.parts:
                 continue
 
             for part in event.content.parts:
-                # Agent text response
+                # Agent text response — only from primary agents, skip duplicates
                 if hasattr(part, 'text') and part.text:
-                    agent_texts.append(part.text)
+                    text_stripped = part.text.strip()
+                    if author in PRIMARY_AGENTS and text_stripped and text_stripped not in seen_texts:
+                        # If a different primary agent is now speaking (transfer happened),
+                        # clear previous agent's text so we only keep the new agent's response
+                        if last_text_author and author != last_text_author:
+                            agent_texts.clear()
+                            seen_texts.clear()
+                        last_text_author = author
+                        seen_texts.add(text_stripped)
+                        agent_texts.append(text_stripped)
 
                 # Function call
                 if hasattr(part, 'function_call') and part.function_call:
@@ -200,6 +217,16 @@ async def process_text_turn(ws: WebSocket, user_id: str, session_id: str, text: 
 
                     if tool_name == "transfer_to_agent":
                         new_agent = tool_args.get("agent_name", "")
+                        # Send any accumulated text from the current agent before the transfer
+                        pre_transfer_text = " ".join(agent_texts).strip()
+                        if pre_transfer_text:
+                            await ws.send_json({
+                                "type": "transcript",
+                                "role": "agent",
+                                "text": pre_transfer_text,
+                            })
+                            agent_texts.clear()
+                            seen_texts.clear()
                         await ws.send_json({
                             "type": "agent_transfer",
                             "from": current_agent,
@@ -293,8 +320,9 @@ async def claim_session(websocket: WebSocket):
     session_id = session.id
     current_agent = "claimsight_triage"
 
-    # Initialize frame buffer for this session
+    # Initialize frame and upload buffers for this session
     SESSION_FRAMES[session_id] = ""
+    SESSION_UPLOADS[session_id] = []
 
     # Send session info
     await websocket.send_json({
@@ -352,14 +380,26 @@ async def claim_session(websocket: WebSocket):
                     if frame_data:
                         SESSION_FRAMES[session_id] = frame_data
 
+                # Handle uploaded damage photos
+                elif msg_type == "upload_image":
+                    img_data = data.get("data", "")
+                    if img_data:
+                        if session_id not in SESSION_UPLOADS:
+                            SESSION_UPLOADS[session_id] = []
+                        SESSION_UPLOADS[session_id].append(img_data)
+                        # Also set as latest frame so tools can use it
+                        SESSION_FRAMES[session_id] = img_data
+                        print(f"[WS] Image uploaded for session {session_id}, queue size: {len(SESSION_UPLOADS[session_id])}")
+
     except WebSocketDisconnect:
         print(f"[WS] WebSocketDisconnect for session {session_id}")
     except Exception as e:
         print(f"[WS] WebSocket error for session {session_id}: {e}")
         traceback.print_exc()
     finally:
-        # Cleanup frame buffer
+        # Cleanup frame and upload buffers
         SESSION_FRAMES.pop(session_id, None)
+        SESSION_UPLOADS.pop(session_id, None)
         try:
             await websocket.close()
         except Exception:

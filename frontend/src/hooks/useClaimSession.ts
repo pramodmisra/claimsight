@@ -465,6 +465,12 @@ export function useClaimSession() {
     }
   }, []);
 
+  const sendUploadedImage = useCallback((base64Data: string) => {
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'upload_image', data: base64Data }));
+    }
+  }, []);
+
   const toggleMic = useCallback(() => {
     micMutedRef.current = !micMutedRef.current;
     setMicMuted(micMutedRef.current);
@@ -498,6 +504,7 @@ export function useClaimSession() {
     startSession,
     endSession,
     sendText,
+    sendUploadedImage,
     toggleMic,
     toggleCamera,
   };

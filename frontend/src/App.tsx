@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useClaimSession } from './hooks/useClaimSession';
 import { useVoice } from './hooks/useVoice';
 import WelcomeScreen from './components/WelcomeScreen';
@@ -18,6 +18,7 @@ function App() {
     startSession,
     endSession,
     sendText,
+    sendUploadedImage,
     toggleMic,
     toggleCamera,
   } = useClaimSession();
@@ -48,19 +49,75 @@ function App() {
     toggleVoice,
   } = useVoice(handleVoiceTranscript);
 
-  // Auto-speak new agent transcripts
+  // Progressive text reveal: override displayed text while speaking
+  const [displayOverrides, setDisplayOverrides] = useState<Record<string, string>>({});
+
+  // Speech queue — speak agent messages one at a time, never overlapping
+  const speechQueueRef = useRef<Array<{ id: string; text: string; agent: string }>>([]);
+  const isSpeakingMsgRef = useRef(false);
+
+  const speakNext = useCallback(() => {
+    if (speechQueueRef.current.length === 0 || isSpeakingMsgRef.current) return;
+
+    const { id, text, agent } = speechQueueRef.current.shift()!;
+    isSpeakingMsgRef.current = true;
+
+    // Start with empty text overlay
+    setDisplayOverrides((prev) => ({ ...prev, [id]: '' }));
+
+    speak(text, agent, {
+      onProgress: (revealedText: string) => {
+        setDisplayOverrides((prev) => ({ ...prev, [id]: revealedText }));
+      },
+      onComplete: () => {
+        // Done — remove override to show full text, then speak next queued message
+        setDisplayOverrides((prev) => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+        isSpeakingMsgRef.current = false;
+        // Small delay between messages for natural pacing
+        setTimeout(() => speakNext(), 300);
+      },
+      onCancelled: () => {
+        // Speech was interrupted — show full text for this and all queued messages
+        setDisplayOverrides({});
+        speechQueueRef.current = [];
+        isSpeakingMsgRef.current = false;
+      },
+    });
+  }, [speak]);
+
+  // Enqueue new agent transcripts for sequential speaking
   const lastSpokenIndexRef = useRef(-1);
   useEffect(() => {
     if (!voiceEnabled) return;
     const transcripts = state.transcripts;
+    let newMessages = false;
     for (let i = lastSpokenIndexRef.current + 1; i < transcripts.length; i++) {
       const msg = transcripts[i];
       if (msg.role === 'agent' && msg.text) {
-        speak(msg.text, state.currentAgent);
+        speechQueueRef.current.push({ id: msg.id, text: msg.text, agent: state.currentAgent });
+        newMessages = true;
       }
     }
     lastSpokenIndexRef.current = transcripts.length - 1;
-  }, [state.transcripts, state.currentAgent, voiceEnabled, speak]);
+    if (newMessages) {
+      speakNext();
+    }
+  }, [state.transcripts, state.currentAgent, voiceEnabled, speakNext]);
+
+  // Build display transcripts with overrides applied
+  const displayTranscripts = useMemo(() => {
+    if (Object.keys(displayOverrides).length === 0) return state.transcripts;
+    return state.transcripts.map((msg) => {
+      if (msg.id in displayOverrides) {
+        return { ...msg, text: displayOverrides[msg.id] || '\u00A0' };
+      }
+      return msg;
+    });
+  }, [state.transcripts, displayOverrides]);
 
   // Queue a message to send after WebSocket connects
   const pendingScenarioRef = useRef<string | null>(null);
@@ -98,13 +155,46 @@ function App() {
     endSession();
     cancelSpeech();
     stopListening();
+    speechQueueRef.current = [];
+    isSpeakingMsgRef.current = false;
+    setDisplayOverrides({});
     // Don't reset sessionStarted — let user see transcript
   };
+
+  // Handle image uploads — send to backend and notify agent
+  const handleUploadImages = useCallback((files: File[]) => {
+    if (!state.connected || files.length === 0) return;
+
+    let processed = 0;
+    files.forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = reader.result as string;
+        // Extract base64 from data URL
+        const base64 = dataUrl.split(',')[1];
+        if (base64) {
+          sendUploadedImage(base64);
+        }
+        processed++;
+        // After all images are uploaded, notify the agent
+        if (processed === files.length) {
+          const count = files.length;
+          sendText(
+            `I've uploaded ${count} damage photo${count > 1 ? 's' : ''} for my claim. Please review ${count > 1 ? 'them' : 'it'}.`
+          );
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+  }, [state.connected, sendUploadedImage, sendText]);
 
   const handleNewSession = () => {
     setSessionStarted(false);
     pendingScenarioRef.current = null;
     lastSpokenIndexRef.current = -1;
+    speechQueueRef.current = [];
+    isSpeakingMsgRef.current = false;
+    setDisplayOverrides({});
   };
 
   if (!sessionStarted) {
@@ -155,22 +245,24 @@ function App() {
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
         {/* Left Panel (60%) — Video + Transcript */}
         <div className="flex-1 lg:w-[60%] flex flex-col min-h-0">
-          {/* Video */}
-          <div className="p-4 pb-2 shrink-0">
-            <VideoStream
-              videoRef={videoRef}
-              currentAgent={state.currentAgent}
-              recording={state.recording}
-              cameraOn={cameraOn}
-              agentTransferFlash={state.agentTransferFlash}
-              captureFlash={state.captureFlash}
-            />
+          {/* Video — compact to give more room to transcript */}
+          <div className="px-4 pt-2 pb-1 shrink-0">
+            <div className="max-h-[140px] lg:max-h-[160px]">
+              <VideoStream
+                videoRef={videoRef}
+                currentAgent={state.currentAgent}
+                recording={state.recording}
+                cameraOn={cameraOn}
+                agentTransferFlash={state.agentTransferFlash}
+                captureFlash={state.captureFlash}
+              />
+            </div>
           </div>
 
           {/* Transcript */}
           <div className="flex-1 mx-4 mb-2 bg-white rounded-xl border border-border shadow-sm overflow-hidden min-h-0">
             <TranscriptPanel
-              transcripts={state.transcripts}
+              transcripts={displayTranscripts}
               currentAgent={state.currentAgent}
               thinking={state.thinking}
             />
@@ -214,6 +306,7 @@ function App() {
         onToggleCamera={toggleCamera}
         onToggleVoice={toggleVoice}
         onSendText={sendText}
+        onUploadImages={handleUploadImages}
       />
     </div>
   );

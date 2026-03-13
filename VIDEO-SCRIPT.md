@@ -1,163 +1,132 @@
-# ClaimSight — Demo Video Script (< 4 minutes)
+# ClaimSight — Demo Video Script (~3:30)
 
-## Recording Tips
-- Use screen recording (OBS or built-in) at 1920x1080
-- Have the app open at https://claimsight-94568440131.us-central1.run.app
-- Use Chrome for best SpeechRecognition + Cloud TTS support
-- Have camera pointing at something visible (desk, room, etc.) to show vision capability
-- Speak clearly — your voice + the agent's Cloud TTS voice will both be in the recording
-- Use **Scenario #1 (Hurricane + Tornado)** or **#3 (Kitchen Fire)** for maximum wow factor
+## Before You Record
+- **Screen**: 1920x1080, Chrome, OBS or built-in recorder
+- **App**: https://claimsight-94568440131.us-central1.run.app
+- **Camera**: Point at something (desk, room) to show vision capability
+- **Voice off for recording**: Toggle voice OFF before recording to avoid agent voice talking over your narration. You can turn it on briefly at the end for the voice demo.
+- **Scenario**: Use **#1 (Hurricane + Tornado)** or **#3 (Kitchen Fire)**
+- **Tip**: Practice the flow once without recording. The agent takes ~5-10s per turn.
 
 ---
 
-## PART 1 — The Problem (30 seconds)
+## PART 1 — Problem + Solution (25 seconds)
 
 **[SCREEN: Welcome page of ClaimSight]**
 
-**YOU SAY:**
-> "Filing an insurance claim is one of the most painful customer experiences in America. The average property claim takes 25 minutes on the phone, costs insurers $40 to process, and the industry loses $80 billion a year to fraud — now supercharged by AI-generated deepfakes.
+> "Filing an insurance claim takes 25 minutes on the phone, costs $40 to process, and the industry loses $80 billion a year to fraud — now supercharged by AI deepfakes.
 >
-> ClaimSight fixes this. It's a multi-agent AI system that handles claims from first contact to submission — in a single live conversation."
+> ClaimSight fixes this — a multi-agent AI system that handles claims from first contact to submission in one live conversation."
 
 ---
 
-## PART 2 — Architecture Overview (30 seconds)
+## PART 2 — Architecture (25 seconds)
 
-**[SCREEN: Show the architecture diagram — open architecture-diagram.html in browser or use screenshot]**
+**[SCREEN: Open architecture-diagram.html in a new tab]**
 
-**YOU SAY:**
-> "Under the hood, ClaimSight runs 6 specialized AI agents built with Google ADK and powered by Gemini 2.5 Flash.
+> "Under the hood — 6 specialized agents built with Google ADK, powered by Gemini 2.5 Flash.
 >
-> A Triage Agent greets you and routes to the right specialist — Maya for property, Alex for auto, Jordan for liability. In the background, a Fraud Sentinel runs 11 tools in parallel — including 3-layer deepfake detection and Plaid financial verification. A Weather Verifier cross-references storm claims.
->
-> That's 24 tools across 6 agents, all orchestrated by Google ADK on Cloud Run. Let me show you it working live."
+> A Triage Agent routes to the right specialist — Maya for property, Alex for auto, Jordan for liability. A Fraud Sentinel runs deepfake detection and Plaid financial verification in the background. A Weather Verifier cross-references storm claims. That's 24 tools across 6 agents on Cloud Run. Let me show you it live."
 
 ---
 
-## PART 3 — Live Demo (2 minutes 30 seconds)
+## PART 3 — Live Demo (2 minutes 15 seconds)
 
-### 3a. Start the Scenario (~15 seconds)
+### 3a. Start Scenario (~10 seconds)
 
-**[SCREEN: Welcome page showing the 13 demo scenarios]**
+**[ACTION: Scroll to scenarios, click #1 "Hurricane + Tornado Combo Damage", click "Start This Scenario"]**
 
-**YOU SAY:**
-> "We've built 13 test scenarios — from the most common US claims to extreme edge cases. Let me pick the hardest one — a hurricane that spawned a tornado, with mixed damage causes."
+> "13 test scenarios — let me pick the hardest. A hurricane that spawned a tornado with mixed damage."
 
-**[ACTION: Scroll down, click Scenario #1 "Hurricane + Tornado Combo Damage", expand it, click "Start This Scenario"]**
+### 3b. Triage + Transfer (~20 seconds)
 
-### 3b. Triage + Policy Lookup (~20 seconds)
+**[SCREEN: Session starts, greeting appears, scenario auto-sends]**
 
-**[SCREEN: Session starts. Initial greeting appears. Then the scenario text auto-sends.]**
+> "Triage Agent greets me, receives the claim. Watch Agent Brain on the right — every tool call in real time."
 
-**YOU SAY (narrating while it works):**
-> "The Triage Agent connects, greets me, and now receives my claim. Watch the Agent Brain on the right — you can see every tool call in real time."
+*Wait for policy_lookup to fire*
 
-**[POINT OUT: Agent Brain showing `policy_lookup` tool call, progress bar updating "Identity Verified"]**
+> "Found Karen Williams' policy — $480K coverage. Now watch — it transfers to Maya, the property specialist."
 
-> "It found Karen Williams' homeowner policy — $480K coverage. Now it's determining the claim type..."
+*Wait for agent_transfer animation*
 
-**[POINT OUT: `agent_transfer` from triage to `maya_property` — the agent transfer animation]**
+### 3c. Damage Assessment + Camera Vision (~25 seconds)
 
-> "And transfers me to Maya, the property damage specialist. Each agent has a distinct natural voice — that's Google Cloud Text-to-Speech with Journey and Neural2 voices."
+**[SCREEN: Maya asks about damage. TYPE your response (don't speak, so your narration stays clean):]**
 
-### 3c. Damage Assessment + Vision (~30 seconds)
+Type: `The roof is completely torn off on the south side. Water is pouring in through the ceiling, the garage door was blown in, and there's debris everywhere.`
 
-**[SCREEN: Maya is now active. She asks about the damage.]**
+> "Maya runs damage assessment, then captures a frame from my live camera — watch the shutter flash."
 
-**YOU SAY (via voice or type):**
-> "The roof is completely torn off on the south side. There's water pouring in through the ceiling, the garage door was blown in, and I can see debris everywhere in the yard."
+*Wait for photo_capture + annotate_damage*
 
-**[POINT OUT as tools fire:]**
-- `damage_assessment` tool — records roof damage, severity: severe
-- `photo_capture` — grabs a frame from your camera feed **(watch for the camera shutter flash + "Photo Captured" overlay on the video!)**
-- `annotate_damage` — sends to Gemini 3.1 Flash for AI annotation
+> "She sent that photo to Gemini's image generation for AI annotation — red markers for severe damage, yellow for moderate. Check the Image Gallery."
 
-> "Notice the camera shutter effect — that flash means the agent just captured a frame from my live camera feed. Now watch the Image Gallery — Maya sent that photo to Gemini's image generation model, which is annotating the damage with severity-coded markers — red for severe, yellow for moderate."
+### 3d. Background Intelligence (~15 seconds)
 
-**[POINT OUT: Annotated image appearing in the Image Gallery panel]**
+> "In the background — Weather Verifier confirms there was a hurricane with tornado activity in Sarasota. Fraud Sentinel runs 11 tools — narrative consistency, deepfake detection, C2PA provenance checks, Plaid financial verification."
 
-### 3d. Weather Verification + Fraud Detection (~20 seconds)
+*Point at Agent Brain showing these tool calls*
 
-**[SCREEN: More tools firing in Agent Brain]**
+### 3e. Cost Estimate + Visualization (~15 seconds)
 
-**YOU SAY:**
-> "In the background, the Weather Verifier is cross-referencing the storm claim against historical data — confirming there was indeed a hurricane with tornado activity in Sarasota.
->
-> Meanwhile, the Fraud Sentinel is running its 11-tool analysis in parallel — checking narrative consistency, analyzing my photos for AI manipulation, running C2PA provenance checks, and even verifying financial records through Plaid."
+> "Now she generates a repair cost estimate with an itemized infographic — and a visualization of what the property looks like after restoration. All Gemini image generation in real-time."
 
-**[POINT OUT: `verify_weather_conditions`, `analyze_narrative_consistency`, `detect_ai_generated_image`, `verify_content_provenance` tool calls appearing]**
+*Point at Image Gallery as images appear*
 
-### 3e. Cost Estimate + Repair Viz (~20 seconds)
+### 3f. FNOL Submission (~10 seconds)
 
-**[SCREEN: Estimate and visualization tools fire]**
+> "Triage decision made — routes to a human adjuster. FNOL filed. What normally takes days — done in one conversation."
 
-> "Now Maya generates a repair cost estimate and a visual infographic showing the itemized breakdown — deductible, materials, labor, expected payout."
+*Point at the completed 9-step progress tracker*
 
-**[POINT OUT: `estimate_repair`, `generate_cost_infographic` tools, and the cost infographic appearing in the Image Gallery]**
+### 3g. Voice Demo (~10 seconds)
 
-> "She also generates a repair visualization — showing what the property will look like after restoration. All of this is Gemini 3.1 Flash image generation, happening in real-time."
+**[ACTION: Toggle Voice ON, then speak to agent:]**
 
-**[POINT OUT: Repair visualization image in gallery]**
+Say to agent: "What's the estimated timeline for the adjuster visit?"
 
-### 3f. Triage Decision + FNOL (~15 seconds)
-
-> "Finally, the system makes a triage decision — this is a high-value weather-verified claim, so it routes to a human adjuster with a comprehensive brief."
-
-**[POINT OUT: `triage_claim_decision`, `generate_adjuster_brief`, `submit_fnol` tools, and the 9-step progress tracker completing]**
-
-> "And the FNOL is filed. What would normally take days of phone calls, adjuster visits, and paperwork — done in one live conversation."
-
-### 3g. Voice Interaction Demo (~10 seconds)
-
-**[ACTION: Speak naturally to the agent via your microphone]**
-
-**YOU SAY (to the agent):**
-> "What's the estimated timeline for the adjuster visit?"
-
-**[POINT OUT: Your speech appearing as transcript, agent responding with Cloud TTS voice]**
-
-> "Notice the voice — that's Google Cloud Text-to-Speech, not a robotic browser voice. Each agent has their own natural-sounding voice."
+> "That's Google Cloud Text-to-Speech — each agent has their own natural voice. You can barge in anytime."
 
 ---
 
-## PART 4 — Closing (30 seconds)
+## PART 4 — Closing (25 seconds)
 
-**[SCREEN: Back to the welcome page or show the architecture diagram again]**
+**[SCREEN: Welcome page or architecture diagram]**
 
-**YOU SAY:**
-> "To recap — ClaimSight is 6 AI agents, 24 tools, running on Google ADK with Gemini 2.5 Flash on Cloud Run. It features:
+> "To recap — 6 agents, 24 tools, Google ADK with Gemini 2.5 Flash on Cloud Run.
 >
-> - Voice-first interaction with natural Cloud TTS voices and barge-in support
-> - Real-time vision — the agent sees through your camera and annotates damage
-> - 3-layer deepfake detection with C2PA content provenance
-> - Plaid financial verification for fraud prevention
-> - AI-generated damage annotations, repair visualizations, and cost infographics
-> - All deployed on Google Cloud with Terraform infrastructure-as-code
+> Voice-first interaction with natural Cloud TTS. Real-time camera vision with AI damage annotation. 3-layer deepfake detection with C2PA provenance. Plaid financial verification. AI-generated repair visualizations and cost infographics.
 >
-> We built 13 demo scenarios covering the most complex claim disputes in US insurance — from hurricane-tornado combos to deepfake fraud attempts. ClaimSight handles them all.
->
-> This is the future of insurance claims. Thank you."
+> 13 demo scenarios covering the hardest claims in US insurance. This is the future of claims processing. Thank you."
 
 ---
 
-## Total Time Breakdown
+## Time Breakdown
 | Section | Duration |
 |---------|----------|
-| Problem statement | ~30s |
-| Architecture | ~30s |
-| Live demo | ~2m 30s |
-| Closing | ~30s |
-| **Total** | **~4:00** |
+| Problem + Solution | ~25s |
+| Architecture | ~25s |
+| Live demo | ~2m 15s |
+| Closing | ~25s |
+| **Total** | **~3:30** |
 
-## Key Points to Hit for Judges
-- [x] **"See, Hear, Speak"** — Camera vision, voice input, voice output
-- [x] **Distinct persona/voice** — Each agent has a different Cloud TTS voice
-- [x] **"Live" and context-aware** — Real-time tool calls visible in Agent Brain
-- [x] **Barge-in** — Can interrupt the agent mid-speech
-- [x] **Google ADK** — Multi-agent orchestration with sub_agents
-- [x] **Google Cloud** — Cloud Run, Cloud TTS
-- [x] **Gemini models** — 2.5 Flash (LLM) + 3.1 Flash Image Preview (image gen)
-- [x] **Innovation** — Deepfake detection, C2PA, Plaid financial verification
+## Key Points for Judges
+- [x] **See, Hear, Speak** — Camera vision, voice input, voice output
+- [x] **Distinct agent voices** — Google Cloud TTS Journey + Neural2
+- [x] **Real-time observability** — Tool calls visible in Agent Brain
+- [x] **Barge-in** — Interrupt agent mid-speech
+- [x] **Google ADK** — Multi-agent orchestration
+- [x] **Google Cloud** — Cloud Run, Cloud TTS, Gemini
+- [x] **Gemini models** — 2.5 Flash (LLM) + 3.1 Flash (image gen)
+- [x] **Innovation** — Deepfake detection, C2PA, Plaid verification
 - [x] **Problem + Solution clearly stated**
 - [x] **Architecture diagram shown**
 - [x] **Actual software working** (no mockups)
+
+## Recording Pro Tips
+1. **Turn voice OFF during most of the demo** so agent voice doesn't talk over your narration. Turn it ON only for section 3g.
+2. **Type messages instead of speaking** — cleaner audio, no mic echo issues.
+3. **Pause narration while agent processes** — let the UI do the talking (tool calls appearing, progress bar updating).
+4. **If something fails** — just keep narrating and move on. The system recovers.
+5. **Record in one take** — don't try to edit. It's a hackathon, imperfections are fine.
