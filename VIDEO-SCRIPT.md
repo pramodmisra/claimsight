@@ -1,5 +1,7 @@
 # ClaimSight — Demo Video Script (~3:30)
 
+**Demo Video**: https://youtu.be/YRtJNRrI7II
+
 ## Before You Record
 - **Screen**: 1920x1080, Chrome, OBS or built-in recorder
 - **App**: https://claimsight-94568440131.us-central1.run.app
